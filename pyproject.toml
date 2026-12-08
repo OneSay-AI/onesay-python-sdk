@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=77.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "onesay-sdk"
+version = "0.1.0"
+description = "OneSay Python SDK: OpenAPI-generated Control API, webhooks, hardware pairing, and LiveKit-native RTC composition"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [
+    { name = "OneSay", email = "sdk@onesay.com" },
+]
+keywords = ["onesay", "realtime", "voice", "ai-agent", "livekit", "sdk"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+rtc = ["livekit>=1.0.0"]
+
+[project.urls]
+Homepage = "https://github.com/OneSay-AI/onesay-python-sdk"
+Repository = "https://github.com/OneSay-AI/onesay-python-sdk"
+Documentation = "https://developers.onesay.com"
+Issues = "https://github.com/OneSay-AI/onesay-python-sdk/issues"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["onesay*"]
+namespaces = true
+
+[tool.setuptools.package-data]
+onesay = ["py.typed"]
