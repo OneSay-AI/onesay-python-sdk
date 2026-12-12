@@ -16,10 +16,10 @@ Connect a Python 3.10+ application or backend worker to a OneSay AI Agent call u
 
 ```bash
 # Core Control API, webhooks, hardware pairing, and TokenSource (zero external dependencies):
-pip install "onesay-sdk @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.1.0"
+pip install "onesay-sdk @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.0"
 
 # With upstream LiveKit Python SDK for live WebRTC Room connections:
-pip install "onesay-sdk[rtc] @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.1.0"
+pip install "onesay-sdk[rtc] @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.0"
 ```
 
 ## 2. Join a guest AI Agent call with stock `livekit.rtc.Room`

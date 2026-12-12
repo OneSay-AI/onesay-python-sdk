@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "name": "onesay-python-sdk",
-  "version": "v0.1.0",
+  "version": "v0.2.0",
   "files": [
     {
       "path": ".gitattributes",
@@ -10,13 +10,13 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 2170,
-      "sha256": "7c0d5186c7f4cea8a72a5553b2e69e1952b2a9b0b4be1b5fda95ae22596efd6c"
+      "bytes": 3449,
+      "sha256": "5ea81c4ced0cf85329a6899d219d67b634eaa5364f96af7b01fdb2901094025d"
     },
     {
       "path": "CHANGELOG.zh-CN.md",
-      "bytes": 2035,
-      "sha256": "f515e2528ae10325ba8c023dd0c48068efbcc809aaebd830f6f2bb326a79295c"
+      "bytes": 3280,
+      "sha256": "d4f7f6b2ad601c37438f2e8fa25141186886ffa9f4b6a29e14253933e67a0693"
     },
     {
       "path": "CONTRIBUTING.md",
@@ -41,12 +41,12 @@
     {
       "path": "README.md",
       "bytes": 9472,
-      "sha256": "d087b0398375ef2d4efe071e0e2d9416cc018906c7f56bbcd3eaa589b7aaf87d"
+      "sha256": "01122b16d7d4fdf0df971880ecfebe3361715af4d9bd87d71a5f737d9bbc54da"
     },
     {
       "path": "README.zh-CN.md",
       "bytes": 9223,
-      "sha256": "98f9afd3ce9b5cd00621907dc761141741a09a23250c4abeeabb392341b110a2"
+      "sha256": "dc35688a69283419dcc7b45ba8b6011f630e8c80918c47045c5a4a4d3c41352b"
     },
     {
       "path": "SECURITY.md",
@@ -86,12 +86,12 @@
     {
       "path": "docs/QUICKSTART.md",
       "bytes": 6867,
-      "sha256": "5e68fdb487dba2848e9af62023ccf2a9d68e06f49bc8f2401cbacd2d8ba4f77f"
+      "sha256": "e248409b1f2732566ee384d083746c3376699a703476af72253dad3aa1a8c883"
     },
     {
       "path": "docs/QUICKSTART.zh-CN.md",
       "bytes": 6759,
-      "sha256": "d7125e9dbdf79166ecdaab2e818e19dedc21eda8b320f468ead9b2697a02dc5d"
+      "sha256": "18ebdcccd935e5e0042edad512d750331de993a04e744d8519b42bf3ce19875f"
     },
     {
       "path": "examples/voice_agent_quickstart.py",
@@ -101,12 +101,12 @@
     {
       "path": "pyproject.toml",
       "bytes": 1455,
-      "sha256": "f44139e20083dfea5c5004650b7caaf55d6125959945af62ba3bfeaf51bcbef7"
+      "sha256": "5ea04790d912f096ad6883e14882171cb50cd3dc18333ea0d56f9598b55d49cd"
     },
     {
       "path": "src/onesay/__init__.py",
       "bytes": 1911,
-      "sha256": "0f0d22110aef122237c69cca60583fc7254bd5cae93afe0b6dda0404be46e5f8"
+      "sha256": "622e39fffab54a8473719e0b902e0e303471a41a85186ee6e1a81f37082e4ecd"
     },
     {
       "path": "src/onesay/control/__init__.py",
@@ -130,13 +130,13 @@
     },
     {
       "path": "src/onesay/control/generated/generated_models.py",
-      "bytes": 81935,
-      "sha256": "ba7ba23473fd5b814f029855a16a4980fea024a8b66e88b25213d1672beb5b92"
+      "bytes": 84014,
+      "sha256": "25d1d020062b8481307e46af1ac2413038d64777cbc980d5a44fcee328c9ea6d"
     },
     {
       "path": "src/onesay/control/generated/generated_spec.py",
-      "bytes": 146205,
-      "sha256": "9ef5c4b34dfdcb4e837996497d3904f44cfee557c38ed385eb70485a30412421"
+      "bytes": 146796,
+      "sha256": "31df4a771753a2b0aecdadfbcdfedcaae6d699d3fdc951d376fc164ede028b16"
     },
     {
       "path": "src/onesay/control/idempotency.py",
@@ -175,8 +175,8 @@
     },
     {
       "path": "src/onesay/rtc/e2ee.py",
-      "bytes": 23484,
-      "sha256": "a1996fe62bc048fa73970e0295ff44e0e9ab60845f60651b601ee9c61d538c74"
+      "bytes": 23496,
+      "sha256": "1b8e59e7346ddd8ad09314ab6768102430fab5f5f68e6d95452a988d035d9c55"
     },
     {
       "path": "src/onesay/rtc/room.py",
@@ -185,8 +185,8 @@
     },
     {
       "path": "src/onesay/rtc/token_source.py",
-      "bytes": 45942,
-      "sha256": "cf2d9bd4510a678d00124cecdfef53c6cf78e64c11ac4b6a6a9ae9a405b4d57d"
+      "bytes": 46130,
+      "sha256": "3e688dac140721db6d7262bf730bef14edcaa4a3e43965cb8b4a4d1403bf25c5"
     },
     {
       "path": "tests/test_conformance.py",
@@ -195,8 +195,8 @@
     },
     {
       "path": "tests/test_control_client.py",
-      "bytes": 23860,
-      "sha256": "89b568d51a2fc55daf00b8103b3bb678654e76d74a27cfe64b1fdb10d16cd4ca"
+      "bytes": 25333,
+      "sha256": "e6ea92cbbb05eb4f02668fc84fd51a9312c5d97117b88dd788a2253281ece87c"
     },
     {
       "path": "tests/test_pairing_and_webhooks.py",

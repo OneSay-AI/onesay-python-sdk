@@ -38,7 +38,9 @@ KeyGeneratorFn = Callable[[], str]
 
 MAX_ROOM_PREPARATION_ATTEMPTS: Final[int] = 20
 MAX_ROOM_PREPARATION_RETRY_DELAY_MS: Final[int] = 5_000
-DEFAULT_DEVICE_AGENT_PROFILE: Final[str] = "voice.realtime.v1"
+# The default agent profile for Mode C device-initiated calls: "call", the Environment's realtime Agent, the one
+# profile OneSay offers. The service refuses any other profile with resource_not_found.
+DEFAULT_DEVICE_AGENT_PROFILE: Final[str] = "call"
 _GUEST_SECRET_LENGTH: Final[int] = 43
 _URL_SAFE_BYTES: Final[frozenset[int]] = frozenset(
     list(range(0x30, 0x3A))

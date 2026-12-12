@@ -383,12 +383,12 @@ class OneSayE2EEKeyPoller:
 
         validated_receivers: list[_ValidatedKeyEntry] = []
         for receiver in resource.receivers:
-            validated_receivers.extend(self._validate_entries(receiver.keys, receiver.publisher_identity))
+            validated_receivers.extend(self._validate_entries(receiver.keys or (), receiver.publisher_identity))
 
         validated_sender: list[_ValidatedKeyEntry] = []
         if resource.sender is not None:
             validated_sender = sorted(
-                self._validate_entries(resource.sender.keys, resource.sender.publisher_identity),
+                self._validate_entries(resource.sender.keys or (), resource.sender.publisher_identity),
                 key=lambda item: item.epoch,
             )
 

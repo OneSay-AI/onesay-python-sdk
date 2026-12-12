@@ -39,10 +39,10 @@
 
 ```bash
 # 核心中枢API、Webhook验签、硬件配对与TokenSource（零外部依赖）：
-pip install "onesay-sdk @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.1.0"
+pip install "onesay-sdk @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.0"
 
 # 含上游LiveKit Python SDK以接入实时WebRTC房间：
-pip install "onesay-sdk[rtc] @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.1.0"
+pip install "onesay-sdk[rtc] @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.0"
 ```
 
 在代码中使用`import onesay`导入。

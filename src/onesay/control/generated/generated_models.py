@@ -1,4 +1,4 @@
-# Generated from OneSay canonical specs (SHA-256: b490e97693f43980d10ce8b0c3d2f4725f34b5d8b5a480b7131ee0d18791e64f). DO NOT EDIT.
+# Generated from OneSay canonical specs (SHA-256: 57138b3a1336bbc4923ae70efc426ac44cb43eb7efde3582257954776ff03efa). DO NOT EDIT.
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -846,24 +846,54 @@ class RTCMediaKeyEntry:
 
 
 @dataclass(frozen=True, slots=True)
+class RTCMediaKeyGeneration:
+    """Source schema: RTCMediaKeyGeneration"""
+
+    key_generation: int
+    key_index: int
+    key: str
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> RTCMediaKeyGeneration:
+        payload = _require_mapping(data, "RTCMediaKeyGeneration")
+        return cls(
+            key_generation=_decode_int(_require_field(payload, "key_generation", "RTCMediaKeyGeneration"), "key_generation"),
+            key_index=_decode_int(_require_field(payload, "key_index", "RTCMediaKeyGeneration"), "key_index"),
+            key=_decode_str(_require_field(payload, "key", "RTCMediaKeyGeneration"), "key"),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        out["key_generation"] = self.key_generation
+        out["key_index"] = self.key_index
+        out["key"] = self.key
+        return out
+
+
+@dataclass(frozen=True, slots=True)
 class RTCMediaKeySender:
     """Source schema: RTCMediaKeySender"""
 
     publisher_identity: str
-    keys: tuple[RTCMediaKeyEntry, ...]
+    keys: tuple[RTCMediaKeyEntry, ...] | None = None
+    current_key: RTCMediaKeyGeneration | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RTCMediaKeySender:
         payload = _require_mapping(data, "RTCMediaKeySender")
         return cls(
             publisher_identity=_decode_str(_require_field(payload, "publisher_identity", "RTCMediaKeySender"), "publisher_identity"),
-            keys=tuple(_decode_model(item, RTCMediaKeyEntry) for item in _decode_sequence(_require_field(payload, "keys", "RTCMediaKeySender"), "keys")),
+            keys=None if (keys_raw := payload.get("keys")) is None else tuple(_decode_model(item, RTCMediaKeyEntry) for item in _decode_sequence(keys_raw, "keys")),
+            current_key=None if (current_key_raw := payload.get("current_key")) is None else _decode_model(current_key_raw, RTCMediaKeyGeneration),
         )
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
         out["publisher_identity"] = self.publisher_identity
-        out["keys"] = [item.to_dict() for item in self.keys]
+        if self.keys is not None:
+            out["keys"] = [item.to_dict() for item in self.keys]
+        if self.current_key is not None:
+            out["current_key"] = self.current_key.to_dict()
         return out
 
 
@@ -871,24 +901,30 @@ class RTCMediaKeySender:
 class RTCMediaKeyReceiver:
     """Source schema: RTCMediaKeyReceiver"""
 
-    publication_id: str
     publisher_identity: str
-    keys: tuple[RTCMediaKeyEntry, ...]
+    publication_id: str | None = None
+    keys: tuple[RTCMediaKeyEntry, ...] | None = None
+    current_key: RTCMediaKeyGeneration | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RTCMediaKeyReceiver:
         payload = _require_mapping(data, "RTCMediaKeyReceiver")
         return cls(
-            publication_id=_decode_str(_require_field(payload, "publication_id", "RTCMediaKeyReceiver"), "publication_id"),
             publisher_identity=_decode_str(_require_field(payload, "publisher_identity", "RTCMediaKeyReceiver"), "publisher_identity"),
-            keys=tuple(_decode_model(item, RTCMediaKeyEntry) for item in _decode_sequence(_require_field(payload, "keys", "RTCMediaKeyReceiver"), "keys")),
+            publication_id=None if (publication_id_raw := payload.get("publication_id")) is None else _decode_str(publication_id_raw, "publication_id"),
+            keys=None if (keys_raw := payload.get("keys")) is None else tuple(_decode_model(item, RTCMediaKeyEntry) for item in _decode_sequence(keys_raw, "keys")),
+            current_key=None if (current_key_raw := payload.get("current_key")) is None else _decode_model(current_key_raw, RTCMediaKeyGeneration),
         )
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
-        out["publication_id"] = self.publication_id
+        if self.publication_id is not None:
+            out["publication_id"] = self.publication_id
         out["publisher_identity"] = self.publisher_identity
-        out["keys"] = [item.to_dict() for item in self.keys]
+        if self.keys is not None:
+            out["keys"] = [item.to_dict() for item in self.keys]
+        if self.current_key is not None:
+            out["current_key"] = self.current_key.to_dict()
         return out
 
 
@@ -901,8 +937,9 @@ class RTCMediaKeysResource:
     media_encryption: str
     root_version: str
     issued_at: str
-    expires_at: str
     receivers: tuple[RTCMediaKeyReceiver, ...]
+    key_model: str | None = None
+    expires_at: str | None = None
     sender: RTCMediaKeySender | None = None
 
     @classmethod
@@ -914,8 +951,9 @@ class RTCMediaKeysResource:
             media_encryption=_decode_str(_require_field(payload, "media_encryption", "RTCMediaKeysResource"), "media_encryption"),
             root_version=_decode_str(_require_field(payload, "root_version", "RTCMediaKeysResource"), "root_version"),
             issued_at=_decode_str(_require_field(payload, "issued_at", "RTCMediaKeysResource"), "issued_at"),
-            expires_at=_decode_str(_require_field(payload, "expires_at", "RTCMediaKeysResource"), "expires_at"),
             receivers=tuple(_decode_model(item, RTCMediaKeyReceiver) for item in _decode_sequence(_require_field(payload, "receivers", "RTCMediaKeysResource"), "receivers")),
+            key_model=None if (key_model_raw := payload.get("key_model")) is None else _decode_str(key_model_raw, "key_model"),
+            expires_at=None if (expires_at_raw := payload.get("expires_at")) is None else _decode_str(expires_at_raw, "expires_at"),
             sender=None if (sender_raw := payload.get("sender")) is None else _decode_model(sender_raw, RTCMediaKeySender),
         )
 
@@ -924,9 +962,12 @@ class RTCMediaKeysResource:
         out["connection_id"] = self.connection_id
         out["connection_generation"] = self.connection_generation
         out["media_encryption"] = self.media_encryption
+        if self.key_model is not None:
+            out["key_model"] = self.key_model
         out["root_version"] = self.root_version
         out["issued_at"] = self.issued_at
-        out["expires_at"] = self.expires_at
+        if self.expires_at is not None:
+            out["expires_at"] = self.expires_at
         if self.sender is not None:
             out["sender"] = self.sender.to_dict()
         out["receivers"] = [item.to_dict() for item in self.receivers]
@@ -1816,6 +1857,7 @@ __all__ = [
     "RTCConnectionResource",
     "RTCConnectionResponse",
     "RTCMediaKeyEntry",
+    "RTCMediaKeyGeneration",
     "RTCMediaKeyReceiver",
     "RTCMediaKeySender",
     "RTCMediaKeysResource",

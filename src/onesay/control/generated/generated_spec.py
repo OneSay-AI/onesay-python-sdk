@@ -1,4 +1,4 @@
-# Generated from OneSay canonical specs (SHA-256: b490e97693f43980d10ce8b0c3d2f4725f34b5d8b5a480b7131ee0d18791e64f). DO NOT EDIT.
+# Generated from OneSay canonical specs (SHA-256: 57138b3a1336bbc4923ae70efc426ac44cb43eb7efde3582257954776ff03efa). DO NOT EDIT.
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -7,13 +7,13 @@ from types import MappingProxyType
 from typing import ClassVar, Final, Mapping
 from urllib.parse import urlsplit, urlunsplit
 
-ONESAY_SPEC_SHA256: Final[str] = "b490e97693f43980d10ce8b0c3d2f4725f34b5d8b5a480b7131ee0d18791e64f"
+ONESAY_SPEC_SHA256: Final[str] = "57138b3a1336bbc4923ae70efc426ac44cb43eb7efde3582257954776ff03efa"
 DEFAULT_PRODUCTION_BASE_URL: Final[str] = "https://api.onesay.com"
-CURRENT_CONTRACT_PROTOCOL: Final[int] = 6
+CURRENT_CONTRACT_PROTOCOL: Final[int] = 8
 SDK_CONTRACT_PROTOCOL: Final[int] = 5
-SERVED_CONTRACT_PROTOCOLS: Final[tuple[int, ...]] = (5, 6)
+SERVED_CONTRACT_PROTOCOLS: Final[tuple[int, ...]] = (5, 6, 7, 8)
 OPERATION_COUNT: Final[int] = 193
-ERROR_CODE_COUNT: Final[int] = 99
+ERROR_CODE_COUNT: Final[int] = 104
 REGISTRY_DIGEST_HEADER: Final[str] = "OneSay-Registry-Digest"
 IDEMPOTENCY_KEY_HEADER: Final[str] = "Idempotency-Key"
 DELEGATION_ID_HEADER: Final[str] = "OneSay-Delegation-Id"
@@ -101,8 +101,10 @@ class OneSayContractProtocol(Enum):
     V4 = (4, "7b6208391d017afd946df1f141590365c6c8f66d178eefdda04bf5f0ea257f72", False)
     V5 = (5, "b442540b23c2af9877d21bd0a993e9be041fc7970c6f92ea9703a0402a15fbd7", True)
     V6 = (6, "a4c96fea09f5a2f0b9dd7587208f2d85a7c51db65a6b53a283a3960d8460c24b", True)
+    V7 = (7, "24a36dbdc049996010ac0bfe5a209967d9f23dc7f7915a7f979363eb9f1fedd5", True)
+    V8 = (8, "4f49b0e27f0fd7c3e158ea8b64a6b3225de862aed4745483342ffbc789b60227", True)
 
-    CURRENT = V6
+    CURRENT = V8
     SDK_DEFAULT = V5
 
     def __init__(self, version: int, digest: str, served: bool) -> None:
@@ -182,6 +184,9 @@ class OneSayErrorCode(str, Enum):
     AGENT_CONTROL_UNSUPPORTED = ("agent_control_unsupported", 409, False, "resource")
     AGENT_EXECUTION_NOT_ACTIVE = ("agent_execution_not_active", 409, False, "resource")
     AGENT_OUTPUT_DISABLED = ("agent_output_disabled", 409, False, "resource")
+    AGENT_PROFILE_BINDING_REQUIRES_REPUBLISH = ("agent_profile_binding_requires_republish", 409, False, "resource")
+    AGENT_PROFILE_INVALID = ("agent_profile_invalid", 422, False, "validation")
+    AGENT_PROFILE_VERSION_STALE = ("agent_profile_version_stale", 409, False, "resource")
     AGENT_VERBATIM_SPEECH_UNSUPPORTED = ("agent_verbatim_speech_unsupported", 409, False, "resource")
     APP_SESSION_CLOSED = ("app_session_closed", 409, False, "resource")
     APP_SESSION_EXPIRED = ("app_session_expired", 410, False, "resource")
@@ -203,6 +208,7 @@ class OneSayErrorCode(str, Enum):
     CAPABILITY_NOT_ENABLED = ("capability_not_enabled", 403, False, "resource")
     CAPABILITY_REGISTRY_MISMATCH = ("capability_registry_mismatch", 409, False, "protocol")
     CAPABILITY_REVISION_CONFLICT = ("capability_revision_conflict", 409, False, "resource")
+    CAPACITY_BUSY = ("capacity_busy", 429, True, "quota_rate")
     CATALOG_DRAFT_STALE = ("catalog_draft_stale", 409, False, "resource")
     CLIENT_AUDIO_CAPTURE_FAILED = ("client_audio_capture_failed", None, True, "client_esp32")
     CLIENT_BUFFER_OVERFLOW = ("client_buffer_overflow", None, False, "client_esp32")
@@ -276,6 +282,7 @@ class OneSayErrorCode(str, Enum):
     TOKEN_EXPIRED = ("token_expired", 401, False, "authentication")
     TOKEN_INVALID = ("token_invalid", 401, False, "authentication")
     USAGE_PIPELINE_UNAVAILABLE = ("usage_pipeline_unavailable", 503, True, "quota_rate")
+    VISITOR_BUSY = ("visitor_busy", 429, False, "quota_rate")
 
 
 _ERROR_CODE_BY_WIRE: Final[Mapping[str, OneSayErrorCode]] = MappingProxyType(
@@ -1845,7 +1852,7 @@ OPERATIONS: Final[Mapping[OneSayOperationId, OperationSpec]] = MappingProxyType(
             auth=OneSayAuthMode.BEARER,
             idempotency=OneSayIdempotencyMode.NONE,
             minimum_protocol=1,
-            admits_registry_digest=False,
+            admits_registry_digest=True,
             is_device_principal=False,
             has_request_body=False,
             path_params=("connection_id",),

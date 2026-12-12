@@ -295,16 +295,19 @@ class ControlClientTests(unittest.IsolatedAsyncioTestCase):
             path_params={"connection_id": "conn_00000000000000000000000000"},
             body_data=b"{}",
         )
-        client_v6.execute_raw(
-            OneSayOperationId.GET_RTC_MEDIA_KEYS,
-            path_params={"connection_id": "conn_00000000000000000000000000"},
-        )
         client_v6.execute_raw(OneSayOperationId.GET_CURRENT_USER)
 
-        # 2. Unserved future-protocol pairing operations NEVER auto-attach OneSay-Registry-Digest.
+        # 2. Pairing operations are defined in contract protocol 7. While protocol 7 is unserved they NEVER auto-attach
+        #    OneSay-Registry-Digest; once it is served they carry the client's declared digest, as every served operation
+        #    that admits the declaration does.
+        pairing_start = len(transport.requests)
         client_v6.execute_raw(OneSayOperationId.LOOKUP_DEVICE_PAIRING_SESSION, query={"user_code": "AB0119"})
         client_v6.execute_raw(OneSayOperationId.CLAIM_DEVICE_PAIRING_SESSION, body_data=b'{"user_code":"AB0119"}')
         client_v6.execute_raw(OneSayOperationId.LIST_MY_DEVICES)
+        pairing_requests = transport.requests[pairing_start:]
+        expected_pairing_digest = OneSayContractProtocol.V6.digest if OneSayContractProtocol.V7.served else None
+        for req in pairing_requests:
+            self.assertEqual(req.headers.get(REGISTRY_DIGEST_HEADER), expected_pairing_digest, f"Pairing digest on {req.url}")
 
         # 3. Device-principal operations NEVER send OneSay-Registry-Digest.
         client_v6.execute_raw(
@@ -319,16 +322,26 @@ class ControlClientTests(unittest.IsolatedAsyncioTestCase):
         client_v6.execute_raw(
             OneSayOperationId.START_DEVICE_AGENT_CALL,
             path_params={"device_id": "dev_00000000000000000000000000"},
-            body_data=json.dumps(DeviceAgentCallStartRequest(agent_profile="voice.realtime.v1").to_dict()).encode("utf-8"),
+            body_data=json.dumps(DeviceAgentCallStartRequest(agent_profile="call").to_dict()).encode("utf-8"),
         )
 
         # 4. Anonymous joinAgentCall NEVER sends Authorization and does not auto-attach digest without consent.
         client_v6.execute_raw(OneSayOperationId.JOIN_AGENT_CALL, body_data=b"{}")
 
-        self.assertEqual(len(transport.requests), 11)
-        for req in transport.requests:
+        self.assertEqual(len(transport.requests), 10)
+        for req in transport.requests[:pairing_start] + transport.requests[pairing_start + len(pairing_requests):]:
             self.assertNotIn(REGISTRY_DIGEST_HEADER, req.headers, f"Unexpected digest header on {req.url}")
         self.assertNotIn("Authorization", transport.requests[-1].headers)
+
+        # 4b. getRTCMediaKeys admits OneSay-Registry-Digest (Protocol 7 generation view declaration).
+        client_v6.execute_raw(
+            OneSayOperationId.GET_RTC_MEDIA_KEYS,
+            path_params={"connection_id": "conn_00000000000000000000000000"},
+        )
+        self.assertEqual(
+            transport.requests[-1].headers.get(REGISTRY_DIGEST_HEADER),
+            OneSayContractProtocol.V6.digest,
+        )
 
         # 5. Explicit registry_digest override fails fast on non-declaration & device-principal ops.
         with self.assertRaises(OneSayError):
@@ -415,13 +428,20 @@ class ControlClientTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_urllib_transport_loopback_streaming_caps_and_redirect_refusal(self) -> None:
         _LoopbackHandler.visited_paths = []
-        server = ThreadingHTTPServer(("127.0.0.1", 0), _LoopbackHandler)
+        # Blocking work runs off the event loop, as the async client runs send(): IsolatedAsyncioTestCase runs in asyncio
+        # debug mode, which logs any loop step over 100 ms. The server's bind looks its host name up, the transport's
+        # construction loads the system certificate store (ssl.create_default_context(), 0.1-0.5 s on Windows) and send()
+        # waits on the network.
+        server = await asyncio.to_thread(ThreadingHTTPServer, ("127.0.0.1", 0), _LoopbackHandler)
         port = server.server_address[1]
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            transport = UrllibOneSayTransport(proxies={})
+            transport = await asyncio.to_thread(UrllibOneSayTransport, proxies={})
             base = f"http://127.0.0.1:{port}"
+
+            async def send(request: OneSayHTTPRequest) -> OneSayHTTPResponse:
+                return await asyncio.to_thread(transport.send, request)
 
             # 0. Transport opener MUST NOT register FileHandler, FTPHandler, DataHandler, or HTTPCookieProcessor,
             #    and send() MUST reject non-HTTP/HTTPS schemes such as file://, ftp://, and data:.
@@ -435,11 +455,11 @@ class ControlClientTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIsInstance(handler, forbidden_handlers)
             for bad_scheme_url in ("file:///etc/passwd", "ftp://api.example.invalid/x", "data:text/plain,hello"):
                 with self.assertRaises(OneSayError) as scheme_ctx:
-                    transport.send(OneSayHTTPRequest(method=OneSayHttpMethod.GET, url=bad_scheme_url))
+                    await send(OneSayHTTPRequest(method=OneSayHttpMethod.GET, url=bad_scheme_url))
                 self.assertEqual(scheme_ctx.exception.error_type, "sdk.invalid_input")
 
             # 1. Valid response with X-OneSay-Request-ID.
-            ok_resp = transport.send(
+            ok_resp = await send(
                 OneSayHTTPRequest(
                     method=OneSayHttpMethod.GET,
                     url=f"{base}/v1/ok",
@@ -452,7 +472,7 @@ class ControlClientTests(unittest.IsolatedAsyncioTestCase):
 
             # 2. Oversized declared Content-Length fails with sdk.response_too_large.
             with self.assertRaises(OneSayError) as ctx_cl:
-                transport.send(
+                await send(
                     OneSayHTTPRequest(
                         method=OneSayHttpMethod.GET,
                         url=f"{base}/v1/oversized-cl",
@@ -464,7 +484,7 @@ class ControlClientTests(unittest.IsolatedAsyncioTestCase):
 
             # 3. Oversized chunked stream without Content-Length fails at chunk boundary.
             with self.assertRaises(OneSayError) as ctx_chunk:
-                transport.send(
+                await send(
                     OneSayHTTPRequest(
                         method=OneSayHttpMethod.GET,
                         url=f"{base}/v1/oversized-chunked",
@@ -475,7 +495,7 @@ class ControlClientTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(ctx_chunk.exception.request_id, "req_oversized_chunked")
 
             # 4. HTTP 302 redirect is refused and Location target is NEVER visited.
-            redirect_resp = transport.send(
+            redirect_resp = await send(
                 OneSayHTTPRequest(
                     method=OneSayHttpMethod.GET,
                     url=f"{base}/v1/redirect",
