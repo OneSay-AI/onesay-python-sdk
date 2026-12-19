@@ -1,4 +1,4 @@
-# Generated from OneSay canonical specs (SHA-256: 57138b3a1336bbc4923ae70efc426ac44cb43eb7efde3582257954776ff03efa). DO NOT EDIT.
+# Generated from OneSay canonical specs (SHA-256: 9c61a10f7e416f55ba531180885985e4fa12a9cb907fe8fcde82a05b6931a778). DO NOT EDIT.
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -7,13 +7,13 @@ from types import MappingProxyType
 from typing import ClassVar, Final, Mapping
 from urllib.parse import urlsplit, urlunsplit
 
-ONESAY_SPEC_SHA256: Final[str] = "57138b3a1336bbc4923ae70efc426ac44cb43eb7efde3582257954776ff03efa"
+ONESAY_SPEC_SHA256: Final[str] = "9c61a10f7e416f55ba531180885985e4fa12a9cb907fe8fcde82a05b6931a778"
 DEFAULT_PRODUCTION_BASE_URL: Final[str] = "https://api.onesay.com"
 CURRENT_CONTRACT_PROTOCOL: Final[int] = 8
 SDK_CONTRACT_PROTOCOL: Final[int] = 5
 SERVED_CONTRACT_PROTOCOLS: Final[tuple[int, ...]] = (5, 6, 7, 8)
 OPERATION_COUNT: Final[int] = 193
-ERROR_CODE_COUNT: Final[int] = 104
+ERROR_CODE_COUNT: Final[int] = 112
 REGISTRY_DIGEST_HEADER: Final[str] = "OneSay-Registry-Digest"
 IDEMPOTENCY_KEY_HEADER: Final[str] = "Idempotency-Key"
 DELEGATION_ID_HEADER: Final[str] = "OneSay-Delegation-Id"
@@ -179,6 +179,7 @@ class OneSayErrorCode(str, Enum):
     def from_wire_code(cls, code: str) -> OneSayErrorCode | None:
         return _ERROR_CODE_BY_WIRE.get(code)
 
+    ACL_LIST_FULL = ("acl_list_full", 409, False, "resource")
     AGENT_BUSY = ("agent_busy", 409, True, "resource")
     AGENT_CONTROL_TIMEOUT = ("agent_control_timeout", 504, True, "task_provider")
     AGENT_CONTROL_UNSUPPORTED = ("agent_control_unsupported", 409, False, "resource")
@@ -209,6 +210,7 @@ class OneSayErrorCode(str, Enum):
     CAPABILITY_REGISTRY_MISMATCH = ("capability_registry_mismatch", 409, False, "protocol")
     CAPABILITY_REVISION_CONFLICT = ("capability_revision_conflict", 409, False, "resource")
     CAPACITY_BUSY = ("capacity_busy", 429, True, "quota_rate")
+    CAPACITY_EXCEEDED = ("capacity_exceeded", 409, False, "resource")
     CATALOG_DRAFT_STALE = ("catalog_draft_stale", 409, False, "resource")
     CLIENT_AUDIO_CAPTURE_FAILED = ("client_audio_capture_failed", None, True, "client_esp32")
     CLIENT_BUFFER_OVERFLOW = ("client_buffer_overflow", None, False, "client_esp32")
@@ -238,8 +240,12 @@ class OneSayErrorCode(str, Enum):
     GRANT_MISSING = ("grant_missing", 403, False, "authorization")
     HEARTBEAT_TIMEOUT = ("heartbeat_timeout", 408, True, "protocol")
     IDEMPOTENCY_CONFLICT = ("idempotency_conflict", 409, False, "request")
+    MEMORY_BACKEND_UNAVAILABLE = ("memory_backend_unavailable", 422, False, "validation")
+    MEMORY_CONFIG_INVALID = ("memory_config_invalid", 422, False, "validation")
+    MEMORY_CONFIG_UNSUPPORTED = ("memory_config_unsupported", 422, False, "validation")
     MESSAGE_ID_CONFLICT = ("message_id_conflict", 409, False, "protocol")
     MESSAGE_INVALID = ("message_invalid", 400, False, "protocol")
+    NO_ACTIVE_TURN = ("no_active_turn", 409, False, "resource")
     NO_SPEECH = ("no_speech", 422, False, "task_provider")
     OAUTH_CLIENT_NOT_ALLOWED = ("oauth_client_not_allowed", 403, False, "agent")
     OAUTH_RESOURCE_INVALID = ("oauth_resource_invalid", 401, False, "agent")
@@ -266,6 +272,7 @@ class OneSayErrorCode(str, Enum):
     RESOURCE_STATE_INVALID = ("resource_state_invalid", 409, False, "resource")
     RESUME_STATE_EXPIRED = ("resume_state_expired", 410, False, "protocol")
     ROOM_CLOSED = ("room_closed", 409, False, "resource")
+    SANDBOX_NOT_CONFIGURED = ("sandbox_not_configured", 503, False, "resource")
     SEQUENCE_GAP = ("sequence_gap", 409, True, "protocol")
     SERVICE_UNAVAILABLE = ("service_unavailable", 503, True, "resource")
     SIGNAL_NOT_FOUND = ("signal_not_found", 404, False, "resource")
@@ -281,6 +288,7 @@ class OneSayErrorCode(str, Enum):
     TOKEN_AUDIENCE_INVALID = ("token_audience_invalid", 401, False, "authentication")
     TOKEN_EXPIRED = ("token_expired", 401, False, "authentication")
     TOKEN_INVALID = ("token_invalid", 401, False, "authentication")
+    UNSUPPORTED_CONTENT = ("unsupported_content", 409, False, "request")
     USAGE_PIPELINE_UNAVAILABLE = ("usage_pipeline_unavailable", 503, True, "quota_rate")
     VISITOR_BUSY = ("visitor_busy", 429, False, "quota_rate")
 
@@ -681,7 +689,7 @@ OPERATIONS: Final[Mapping[OneSayOperationId, OperationSpec]] = MappingProxyType(
             has_request_body=True,
             path_params=(),
             query_params=(),
-            summary="Claim a pending hardware device pairing session",
+            summary="Claim a pending device pairing session",
         ),
         OneSayOperationId.CLEAR_AGENT_DEFINITION_BRAIN_SECRET: OperationSpec(
             operation_id=OneSayOperationId.CLEAR_AGENT_DEFINITION_BRAIN_SECRET,
@@ -919,7 +927,7 @@ OPERATIONS: Final[Mapping[OneSayOperationId, OperationSpec]] = MappingProxyType(
             has_request_body=True,
             path_params=(),
             query_params=(),
-            summary="Start a hardware device pairing session",
+            summary="Start a device pairing session",
         ),
         OneSayOperationId.CREATE_DEVICE_PROVISIONING_SESSION: OperationSpec(
             operation_id=OneSayOperationId.CREATE_DEVICE_PROVISIONING_SESSION,
@@ -2234,7 +2242,7 @@ OPERATIONS: Final[Mapping[OneSayOperationId, OperationSpec]] = MappingProxyType(
             is_device_principal=False,
             has_request_body=False,
             path_params=(),
-            query_params=("cursor", "environment_id", "limit", "project_id"),
+            query_params=("agent_definition_id", "application_id", "cursor", "environment_id", "limit", "project_id", "scope_kind"),
             summary="List the caller's integration connections",
         ),
         OneSayOperationId.LIST_MERCHANT_ORDERS: OperationSpec(
@@ -2529,7 +2537,7 @@ OPERATIONS: Final[Mapping[OneSayOperationId, OperationSpec]] = MappingProxyType(
             has_request_body=True,
             path_params=(),
             query_params=(),
-            summary="Poll a hardware device pairing session for one-shot credentials",
+            summary="Poll a device pairing session for one-shot credentials",
         ),
         OneSayOperationId.PUBLISH_CATALOG: OperationSpec(
             operation_id=OneSayOperationId.PUBLISH_CATALOG,

@@ -4,7 +4,7 @@
 
 为Python 3.10+应用与后端服务接入OneSay中枢API、恒定时间Webhook验签、RFC 8628硬件配对及LiveKit原生实时语音通话：基于OpenAPI生成的零外部依赖中枢契约层，加上与未修改上游[`livekit/python-sdks`](https://github.com/livekit/python-sdks)（`livekit.rtc.Room`）透明组合的加入前`OneSayTokenSource`。
 
-**预览版** · Python 3.10+ · 核心零第三方依赖 + 可选`[rtc]`扩展（`livekit>=1.0.0`） · [English](README.md) | [简体中文](README.zh-CN.md)
+**预览版** · Python 3.10+ · 核心零第三方依赖 + 可选`[rtc]`扩展（`livekit>=1.1.6`） · [English](README.md) | [简体中文](README.zh-CN.md)
 
 > 预览期间API可能变化。
 
@@ -17,7 +17,7 @@
 | 客户端与服务端隔离 | `OneSayControlClient`在构造时与每次`token_provider`返回时均拒绝`osp_*`服务端密钥；`OneSayServerClient`明确供受信任后端使用`osp_*` API密钥或Bearer Token |
 | 核心零外部依赖 | `onesay.control`与`onesay.rtc`核心层仅依赖Python 3.10+标准库，内置有界流式HTTP传输（中枢`1 MiB` / RTC与访客`64 KiB`上限）并拒绝3xx重定向 |
 | 访客内容同意 | 提供单调`(state, epoch)`状态机`OneSayConsentStateMachine`、非侵入式`attach_consent_observer(room, ...)`以及直接席位`grant_visitor_consent`/`withdraw_visitor_consent`接口 |
-| 可选E2EE密钥投递 | `OneSayE2EEKeyPoller`（15秒轮询、RFC 5869 HKDF-SHA256派生、未来轮次预装）在瞬态HTTP/429错误时保留既有密钥，绝不挂断通话 |
+| 端到端加密媒体 | `OneSayMediaKeyController`在通话加入时把OneSay为每位参与者签发的媒体密钥装入上游LiveKit密钥提供器，此后只在服务端轮换通知、重连或有界自愈时刷新（不轮询），瞬态错误时保留已安装的密钥，绝不挂断通话 |
 | 硬件配对与Webhook | 提供RFC 8628二维码URL解析与Crockford Base32规范化（`parse_pairing_qr_url`、`lookup_device_pairing`、`claim_device_pairing`、`list_my_devices`），以及恒定时间HMAC-SHA256验签与防重放窗口校验（`verify_webhook_signature`、`verify_webhook_headers`） |
 
 ## 架构
@@ -25,12 +25,12 @@
 | 模块 | 依赖 | 职责 |
 | --- | --- | --- |
 | `onesay.control` | 仅Python 3.10+标准库 | 生成的OpenAPI操作描述与不可变`dataclass` DTO、`OneSayControlClient`、`OneSayServerClient`、有界`UrllibOneSayTransport`、规范JSON与同意SHA-256工具、`Idempotency-Key`校验、`OneSayError`、RFC 8628硬件配对及HMAC-SHA256 Webhook验签 |
-| `onesay.rtc` | Python 3.10+标准库 + 可选`livekit>=1.0.0`（`[rtc]`扩展） | `OneSayTokenSource`、薄辅助函数`connect_livekit_room(room, token_source)`、单调`OneSayConsentStateMachine`与`attach_consent_observer`、可选`OneSayE2EEKeyPoller`，以及断线后`fetch_call_end_reason`诊断辅助 |
+| `onesay.rtc` | Python 3.10+标准库 + 可选`livekit>=1.1.6`（`[rtc]`扩展） | `OneSayTokenSource`、薄辅助函数`connect_livekit_room(room, token_source)`、单调`OneSayConsentStateMachine`与`attach_consent_observer`、E2EE媒体密钥（`OneSayMediaKeyController`与`attach_media_key_controller`），以及断线后`fetch_call_end_reason`诊断辅助 |
 
 ## 环境要求
 
 - **Python 3.10或更高版本**（核心层`onesay.control`与全部单元测试、契约向量测试无需安装任何第三方依赖包）。
-- **可选上游LiveKit Python SDK：** 如需通过`livekit.rtc.Room`建立实时WebRTC通话，请安装`[rtc]`可选扩展（`livekit>=1.0.0`）。
+- **可选上游LiveKit Python SDK：** 如需通过`livekit.rtc.Room`建立实时WebRTC通话，请安装`[rtc]`可选扩展（`livekit>=1.1.6`）。
 - **OneSay账号和项目。** 默认连接`OneSayEnvironment.PRODUCTION`（`https://api.onesay.com`）。如需连接其他地域节点，请传入`OneSayEnvironment.custom(url)`；实时媒体地址由加入前准入响应动态下发。
 
 ## 安装
@@ -39,10 +39,10 @@
 
 ```bash
 # 核心中枢API、Webhook验签、硬件配对与TokenSource（零外部依赖）：
-pip install "onesay-sdk @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.0"
+pip install "onesay-sdk @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.1"
 
 # 含上游LiveKit Python SDK以接入实时WebRTC房间：
-pip install "onesay-sdk[rtc] @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.0"
+pip install "onesay-sdk[rtc] @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.1"
 ```
 
 在代码中使用`import onesay`导入。
@@ -142,7 +142,7 @@ devices = client.list_my_devices()
 - **服务端权威校验JWT过期：** SDK不在本地拿系统时钟比对JWT `exp`，避免时钟偏差导致误拒。
 - **音频与WebRTC控制权：** OneSay不封装`livekit.rtc.Room`，不对WebRTC建连套外层超时，也不接管宿主音频库。
 
-包含已认证房间准入、访客内容同意与E2EE密钥轮询的完整步骤请阅读[快速入门](docs/QUICKSTART.zh-CN.md)。
+包含已认证房间准入、访客内容同意与端到端加密媒体的完整步骤请阅读[快速入门](docs/QUICKSTART.zh-CN.md)。
 
 ## 示例
 

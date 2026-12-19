@@ -16,10 +16,10 @@ Connect a Python 3.10+ application or backend worker to a OneSay AI Agent call u
 
 ```bash
 # Core Control API, webhooks, hardware pairing, and TokenSource (zero external dependencies):
-pip install "onesay-sdk @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.0"
+pip install "onesay-sdk @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.1"
 
 # With upstream LiveKit Python SDK for live WebRTC Room connections:
-pip install "onesay-sdk[rtc] @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.0"
+pip install "onesay-sdk[rtc] @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.1"
 ```
 
 ## 2. Join a guest AI Agent call with stock `livekit.rtc.Room`
@@ -140,20 +140,65 @@ claimed = control.claim_device_pairing(
 devices = control.list_my_devices()
 ```
 
-## 6. Opt-in E2EE media key polling
+## 6. End-to-end encrypted media (E2EE)
+
+For a Room connection created with `media_encryption="e2ee"`, OneSay issues a 32-byte media key for each participant, and `OneSayMediaKeyController` installs them into upstream LiveKit through `room.e2ee_manager.key_provider.set_key(...)`:
 
 ```python
+from livekit import rtc as livekit_rtc
+from onesay.control import OneSayError
 from onesay.rtc import (
     LiveKitKeyProviderSink,
-    OneSayE2EEKeyPoller,
+    OneSayMediaKeyController,
+    OneSayTokenSource,
+    attach_media_key_controller,
+    connect_livekit_room,
     create_livekit_e2ee_options,
 )
 
-# Pass create_livekit_e2ee_options() into livekit.rtc.RoomOptions(encryption=...) before connecting,
-# then start OneSayE2EEKeyPoller.from_control(...) to poll every 15 seconds.
+token_source = OneSayTokenSource.authenticated(
+    control,
+    room_id=room_id,
+    app_session_id=app_session_id,
+    media_encryption="e2ee",
+)
+room = livekit_rtc.Room()
+await connect_livekit_room(
+    room,
+    token_source,
+    options=livekit_rtc.RoomOptions(e2ee=create_livekit_e2ee_options()),  # media only
+)
+admission = token_source.last_admission
+keys = OneSayMediaKeyController.from_control(
+    control=control,
+    connection_id=admission.connection_id,
+    room_id=admission.room_id,
+    connection_generation=admission.connection_generation,
+    sink=LiveKitKeyProviderSink.from_e2ee_manager(room.e2ee_manager),
+    local_identity=lambda: room.local_participant.identity,
+    failed=lambda error: print("media keys unavailable:", error.raw_code),
+)
+media_keys = attach_media_key_controller(room, keys)  # listen before the first read, no await in between
+try:
+    await keys.refresh()  # install keys before publishing any local track
+except OneSayError:
+    media_keys.detach()
+    keys.dispose()
+    await room.disconnect()  # no keys: leave the call
+    raise
+# Publish the microphone with the stock livekit.rtc API from here.
 ```
 
-Transient HTTP or 429 polling errors retain all existing installed keys and never drop the call.
+`create_livekit_e2ee_options()` selects HKDF frame-key derivation (`KeyDerivationFunction.HKDF`, `livekit>=1.1.6`) with upstream's default ratchet salt, so every participant derives the same frame keys as the JavaScript, Swift, Go and C++ SDKs. `RoomOptions(e2ee=...)` encrypts audio and video only, like the JavaScript SDK; upstream marks it deprecated (`Room.connect` emits a `DeprecationWarning`), and its replacement `encryption` also encrypts data packets, which not every OneSay participant can read.
+
+How the keys stay current:
+
+- Attach the controller right after `connect_livekit_room` returns, with no `await` in between, and only then call `refresh()`. Rotation notices and tracks that arrive during that first read then reach the controller instead of being lost.
+- Keys are fetched once when the call joins. The SDK never polls, and keys never expire on the client.
+- When a member leaves, loses subscribe permission or a new publisher joins, the LiveKit server sends a rotation notice as reliable data on topic `onesay.e2ee.rotate`. It has no sender participant and carries no key bytes. The controller then makes one `getRTCMediaKeys` call; the same topic sent by another participant is ignored.
+- An encryption failure (`e2ee_state_changed`), a track from an unknown publisher (`track_subscribed`) or a reconnect (`reconnected`) also triggers one refresh. When it brings no new key, later attempts wait 1, 2, 4, 8 and 16 seconds and then stop.
+- A failed background refresh keeps the installed keys and never drops the call; after the retries it calls `failed` once.
+- Keys of other publishers are installed before the local sender's key, and local tracks published later use the sender's active key index. The sender's key counts as installed only after its key index is activated, so a refresh after a failed activation installs and activates it again.
 
 ## Troubleshooting
 
@@ -164,6 +209,7 @@ Transient HTTP or 429 polling errors retain all existing installed keys and neve
 | `pairing_code_invalid` (400) or `pairing_session_expired` (410) | The 6-character pairing code is malformed or expired — restart pairing on the device |
 | `sdk.webhook_signature_invalid` | HMAC-SHA256 mismatch or timestamp fell outside `tolerance_seconds` — verify raw unparsed body bytes and signing secret |
 | `sdk.request_cancelled` after `clear_secrets()` | Expected — allocate a fresh `OneSayTokenSource` for each new call |
+| `sdk.rtc_encryption` from `refresh()` | The media key response was refused or did not validate — disconnect and join again; no key was installed from it |
 
 ## Next
 

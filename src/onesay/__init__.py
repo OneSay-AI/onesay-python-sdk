@@ -28,17 +28,18 @@ from .rtc import (
     OneSayConnectionMaterial,
     OneSayConsentObserverHandle,
     OneSayConsentStateMachine,
-    OneSayE2EEKeyPoller,
+    OneSayMediaKeyController,
     OneSayTokenSource,
     OneSayVisitorConsentSnapshot,
     attach_consent_observer,
+    attach_media_key_controller,
     connect_livekit_room,
     fetch_call_end_reason,
     grant_visitor_consent,
     withdraw_visitor_consent,
 )
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 __all__ = [
     "DEFAULT_PRODUCTION_BASE_URL",
@@ -50,10 +51,10 @@ __all__ = [
     "OneSayConsentStateMachine",
     "OneSayContractProtocol",
     "OneSayControlClient",
-    "OneSayE2EEKeyPoller",
     "OneSayEnvironment",
     "OneSayError",
     "OneSayErrorCode",
+    "OneSayMediaKeyController",
     "OneSayOperationId",
     "OneSayResponse",
     "OneSayResponseLimits",
@@ -63,6 +64,7 @@ __all__ = [
     "UrllibOneSayTransport",
     "__version__",
     "attach_consent_observer",
+    "attach_media_key_controller",
     "canonical_json",
     "connect_livekit_room",
     "consent_digest",

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "onesay-sdk"
-version = "0.2.0"
+version = "0.2.1"
 description = "OneSay Python SDK: OpenAPI-generated Control API, webhooks, hardware pairing, and LiveKit-native RTC composition"
 readme = "README.md"
 license = "Apache-2.0"
@@ -29,7 +29,7 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-rtc = ["livekit>=1.0.0"]
+rtc = ["livekit>=1.1.6"]
 
 [project.urls]
 Homepage = "https://github.com/OneSay-AI/onesay-python-sdk"

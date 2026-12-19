@@ -4,7 +4,7 @@
 
 Add OneSay Control API workflows, constant-time webhook verification, RFC 8628 hardware pairing, and LiveKit-native realtime voice calls to Python 3.10+ applications and backend services: OpenAPI-generated Control contracts with zero external runtime dependencies in core, plus transparent pre-join `OneSayTokenSource` composition with unmodified upstream [`livekit/python-sdks`](https://github.com/livekit/python-sdks) (`livekit.rtc.Room`).
 
-**Preview** · Python 3.10+ · Zero-dependency core + optional `[rtc]` extra (`livekit>=1.0.0`) · [English](README.md) | [简体中文](README.zh-CN.md)
+**Preview** · Python 3.10+ · Zero-dependency core + optional `[rtc]` extra (`livekit>=1.1.6`) · [English](README.md) | [简体中文](README.zh-CN.md)
 
 > APIs may change while this SDK is in preview.
 
@@ -17,7 +17,7 @@ Add OneSay Control API workflows, constant-time webhook verification, RFC 8628 h
 | Client & server isolation | `OneSayControlClient` rejects `osp_*` server API keys at initialization and on every `token_provider` call; `OneSayServerClient` explicitly supports backend `osp_*` API keys and Bearer tokens |
 | Zero-dependency core | `onesay.control` and core `onesay.rtc` run strictly on Python 3.10+ standard library with bounded streaming HTTP (`1 MiB` Control / `64 KiB` RTC & Guest) and redirect refusal |
 | Visitor content consent | Monotonic `(state, epoch)` `OneSayConsentStateMachine` and non-intrusive `attach_consent_observer(room, ...)` plus direct-seat `grant_visitor_consent` and `withdraw_visitor_consent` helpers |
-| Opt-in E2EE key delivery | `OneSayE2EEKeyPoller` (15 s polling, RFC 5869 HKDF-SHA256 helper, future-epoch preloading) retains existing keys on transient HTTP/429 errors without dropping active calls |
+| End-to-end encrypted media | `OneSayMediaKeyController` installs OneSay-issued per-participant media keys into upstream LiveKit's key provider when the call joins, refreshes them only on server rotation notices, reconnects or bounded self-healing (no polling), and keeps installed keys on transient errors without dropping the call |
 | Hardware pairing & webhooks | RFC 8628 QR URL parser and Crockford Base32 normalization (`parse_pairing_qr_url`, `lookup_device_pairing`, `claim_device_pairing`, `list_my_devices`) plus constant-time HMAC-SHA256 webhook signature and replay-window verification (`verify_webhook_signature`, `verify_webhook_headers`) |
 
 ## Architecture
@@ -25,12 +25,12 @@ Add OneSay Control API workflows, constant-time webhook verification, RFC 8628 h
 | Module | Dependencies | Purpose |
 | --- | --- | --- |
 | `onesay.control` | Python 3.10+ stdlib only | Generated OpenAPI operation descriptors and immutable `dataclass` DTOs, `OneSayControlClient`, `OneSayServerClient`, bounded `UrllibOneSayTransport`, canonical JSON + Consent SHA-256 helpers, `Idempotency-Key` validation, `OneSayError`, RFC 8628 hardware pairing, and HMAC-SHA256 webhook verification |
-| `onesay.rtc` | Python 3.10+ stdlib + optional `livekit>=1.0.0` (`[rtc]` extra) | `OneSayTokenSource`, thin `connect_livekit_room(room, token_source)` helper, monotonic `OneSayConsentStateMachine` + `attach_consent_observer`, opt-in `OneSayE2EEKeyPoller`, and post-disconnect `fetch_call_end_reason` diagnostics |
+| `onesay.rtc` | Python 3.10+ stdlib + optional `livekit>=1.1.6` (`[rtc]` extra) | `OneSayTokenSource`, thin `connect_livekit_room(room, token_source)` helper, monotonic `OneSayConsentStateMachine` + `attach_consent_observer`, E2EE media keys (`OneSayMediaKeyController` + `attach_media_key_controller`), and post-disconnect `fetch_call_end_reason` diagnostics |
 
 ## Requirements
 
 - **Python 3.10 or later** (tested on Python 3.10–3.14; zero external dependencies required for `onesay.control` and unit/conformance tests).
-- **Optional upstream LiveKit Python SDK:** install the `[rtc]` extra (`livekit>=1.0.0`) when joining live WebRTC rooms via `livekit.rtc.Room`.
+- **Optional upstream LiveKit Python SDK:** install the `[rtc]` extra (`livekit>=1.1.6`) when joining live WebRTC rooms via `livekit.rtc.Room`.
 - **OneSay account and project.** Defaults to `OneSayEnvironment.PRODUCTION` (`https://api.onesay.com`). Pass `OneSayEnvironment.custom(url)` to target another regional node; realtime media URLs come dynamically from pre-join admission.
 
 ## Installation
@@ -39,10 +39,10 @@ Install directly from GitHub over HTTPS:
 
 ```bash
 # Core Control API, webhooks, hardware pairing, and TokenSource (zero external dependencies):
-pip install "onesay-sdk @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.0"
+pip install "onesay-sdk @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.1"
 
 # With upstream LiveKit Python SDK for live WebRTC Room connections:
-pip install "onesay-sdk[rtc] @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.0"
+pip install "onesay-sdk[rtc] @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.1"
 ```
 
 Import the package as `onesay`.
@@ -142,7 +142,7 @@ Key notes:
 - **Server-authoritative JWT expiry:** The SDK never compares JWT `exp` claims against the local system clock, avoiding false failures under clock skew.
 - **Audio & WebRTC ownership:** OneSay never wraps `livekit.rtc.Room`, never injects outer connect timeouts over WebRTC negotiation, and never hijacks host audio libraries.
 
-For a full walkthrough including authenticated Room admission, visitor content consent, and E2EE key polling, see the [Quickstart](docs/QUICKSTART.md).
+For a full walkthrough including authenticated Room admission, visitor content consent, and end-to-end encrypted media, see the [Quickstart](docs/QUICKSTART.md).
 
 ## Examples
 

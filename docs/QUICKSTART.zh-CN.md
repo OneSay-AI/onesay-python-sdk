@@ -16,10 +16,10 @@
 
 ```bash
 # 核心中枢API、Webhook验签、硬件配对与TokenSource（零外部依赖）：
-pip install "onesay-sdk @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.0"
+pip install "onesay-sdk @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.1"
 
 # 含上游LiveKit Python SDK以接入实时WebRTC房间：
-pip install "onesay-sdk[rtc] @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.0"
+pip install "onesay-sdk[rtc] @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.1"
 ```
 
 ## 2. 使用标准`livekit.rtc.Room`加入访客AI Agent通话
@@ -140,20 +140,65 @@ claimed = control.claim_device_pairing(
 devices = control.list_my_devices()
 ```
 
-## 6. 可选E2EE媒体密钥轮询
+## 6. 端到端加密媒体（E2EE）
+
+以`media_encryption="e2ee"`创建的房间连接由OneSay为每位参与者签发32字节媒体密钥，`OneSayMediaKeyController`通过`room.e2ee_manager.key_provider.set_key(...)`把密钥装入上游LiveKit：
 
 ```python
+from livekit import rtc as livekit_rtc
+from onesay.control import OneSayError
 from onesay.rtc import (
     LiveKitKeyProviderSink,
-    OneSayE2EEKeyPoller,
+    OneSayMediaKeyController,
+    OneSayTokenSource,
+    attach_media_key_controller,
+    connect_livekit_room,
     create_livekit_e2ee_options,
 )
 
-# 建连前将create_livekit_e2ee_options()传入livekit.rtc.RoomOptions(encryption=...)，
-# 随后启动OneSayE2EEKeyPoller.from_control(...)每15秒轮询一次密钥。
+token_source = OneSayTokenSource.authenticated(
+    control,
+    room_id=room_id,
+    app_session_id=app_session_id,
+    media_encryption="e2ee",
+)
+room = livekit_rtc.Room()
+await connect_livekit_room(
+    room,
+    token_source,
+    options=livekit_rtc.RoomOptions(e2ee=create_livekit_e2ee_options()),  # 只加密媒体
+)
+admission = token_source.last_admission
+keys = OneSayMediaKeyController.from_control(
+    control=control,
+    connection_id=admission.connection_id,
+    room_id=admission.room_id,
+    connection_generation=admission.connection_generation,
+    sink=LiveKitKeyProviderSink.from_e2ee_manager(room.e2ee_manager),
+    local_identity=lambda: room.local_participant.identity,
+    failed=lambda error: print("media keys unavailable:", error.raw_code),
+)
+media_keys = attach_media_key_controller(room, keys)  # 首次读取前先开始监听，中间不插入await
+try:
+    await keys.refresh()  # 发布任何本地轨道前先装好密钥
+except OneSayError:
+    media_keys.detach()
+    keys.dispose()
+    await room.disconnect()  # 没有密钥就离开通话
+    raise
+# 之后用标准livekit.rtc接口发布麦克风。
 ```
 
-瞬态HTTP或429轮询错误会保留既有已安装密钥，绝不挂断通话。
+`create_livekit_e2ee_options()`选用HKDF派生帧密钥（`KeyDerivationFunction.HKDF`，需要`livekit>=1.1.6`），沿用上游默认的棘轮盐值，因此每位参与者派生出的帧密钥与JavaScript、Swift、Go和C++ SDK相同。`RoomOptions(e2ee=...)`只加密音视频，与JavaScript SDK一致；上游已将它标为弃用（`Room.connect`会发出`DeprecationWarning`），而替代它的`encryption`还会加密数据包，并非每个OneSay参与者都能读取。
+
+密钥如何保持最新：
+
+- `connect_livekit_room`返回后立即挂接控制器，中间不插入`await`，然后再调用`refresh()`。这样首次读取期间到达的轮换通知和轨道都会交给控制器处理，不会丢失。
+- 通话加入时获取一次密钥。SDK不轮询，客户端也不会让密钥过期。
+- 有成员离开、失去订阅权限或有新发布者加入时，LiveKit服务端会在主题`onesay.e2ee.rotate`上以可靠数据发送轮换通知。通知没有发送方参与者，也不含密钥字节。控制器随后调用一次`getRTCMediaKeys`；其他参与者在同一主题上发送的数据一律忽略。
+- 加密失败（`e2ee_state_changed`）、收到未知发布者的轨道（`track_subscribed`）或重连（`reconnected`）也会刷新一次。若没有拿到新密钥，之后的尝试依次等待1、2、4、8、16秒，然后停止。
+- 后台刷新失败时保留已安装的密钥，绝不挂断通话；重试用尽后调用一次`failed`。
+- 其他发布者的密钥先于本地发送端密钥安装，之后发布的本地轨道也会使用发送端当前的密钥索引。发送端密钥要等密钥索引启用成功后才算安装完成，因此启用失败后，下一次刷新会重新安装并启用。
 
 ## 常见问题
 
@@ -164,6 +209,7 @@ from onesay.rtc import (
 | `pairing_code_invalid`（400）或`pairing_session_expired`（410） | 6位配对码格式无效或已过期——请在设备上重新发起配对 |
 | `sdk.webhook_signature_invalid` | HMAC-SHA256不匹配或时间戳超出`tolerance_seconds`——请核对原始未解析请求体字节与签名密钥 |
 | 调用`clear_secrets()`后出现`sdk.request_cancelled` | 符合预期——每次新通话请创建新的`OneSayTokenSource` |
+| `refresh()`抛出`sdk.rtc_encryption` | 媒体密钥响应被拒绝或校验不通过，其中的密钥一个都没有安装——请断开后重新加入 |
 
 ## 下一步
 

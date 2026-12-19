@@ -1,4 +1,7 @@
-"""Unit tests for OneSayConsentStateMachine, attach_consent_observer, HKDF-SHA256, and OneSayE2EEKeyPoller."""
+"""Unit tests for OneSayConsentStateMachine, attach_consent_observer, HKDF-SHA256, and the LiveKit E2EE sink/options.
+
+The media-key controller is covered by ``test_rtc_media_key_controller.py``.
+"""
 
 from __future__ import annotations
 
@@ -6,9 +9,8 @@ import sys
 
 sys.dont_write_bytecode = True
 
-import asyncio
 import base64
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -20,13 +22,8 @@ if str(SRC_DIR) not in sys.path:
 
 from onesay.control import (  # noqa: E402
     OneSayError,
-    OneSayErrorCode,
     OneSayHTTPRequest,
     OneSayHTTPResponse,
-    RTCMediaKeyEntry,
-    RTCMediaKeyReceiver,
-    RTCMediaKeySender,
-    RTCMediaKeysResource,
     VisitorContentConsentState,
 )
 from onesay.rtc import (  # noqa: E402
@@ -34,8 +31,6 @@ from onesay.rtc import (  # noqa: E402
     CONSENT_EPOCH_ATTR,
     LiveKitKeyProviderSink,
     OneSayConsentStateMachine,
-    OneSayE2EEKeyPollErrorEvent,
-    OneSayE2EEKeyPoller,
     OneSayTokenSource,
     OneSayVisitorConsentSnapshot,
     attach_consent_observer,
@@ -62,18 +57,6 @@ class _FakeRoomEvents:
     def emit(self, event: str, *args) -> None:
         for cb in list(self.listeners.get(event, [])):
             cb(*args)
-
-
-class _RecordingKeySink:
-    def __init__(self) -> None:
-        self.installed: list[tuple[str, int, bytes]] = []
-        self.activated: list[tuple[str, int]] = []
-
-    def install_media_key(self, key_data: bytes, *, participant_identity: str, key_index: int) -> None:
-        self.installed.append((participant_identity, key_index, key_data))
-
-    def activate_sender_key_index(self, key_index: int, *, participant_identity: str) -> None:
-        self.activated.append((participant_identity, key_index))
 
 
 class ConsentAndE2EETests(unittest.IsolatedAsyncioTestCase):
@@ -324,13 +307,24 @@ class ConsentAndE2EETests(unittest.IsolatedAsyncioTestCase):
         captured_kp_opts: dict = {}
         captured_e2ee_opts: dict = {}
 
+        hkdf = object()
+
         class _FakeKeyProviderOptions:
-            def __init__(self, *, shared_key=None, ratchet_window_size=0, key_ring_size=16, failure_tolerance=-1):
+            def __init__(
+                self,
+                *,
+                shared_key=None,
+                ratchet_window_size=0,
+                key_ring_size=16,
+                failure_tolerance=-1,
+                key_derivation_function=None,
+            ):
                 captured_kp_opts.update(
                     shared_key=shared_key,
                     ratchet_window_size=ratchet_window_size,
                     key_ring_size=key_ring_size,
                     failure_tolerance=failure_tolerance,
+                    key_derivation_function=key_derivation_function,
                 )
 
         class _FakeE2EEOptions:
@@ -341,6 +335,7 @@ class ConsentAndE2EETests(unittest.IsolatedAsyncioTestCase):
         fake_rtc = ModuleType("livekit.rtc")
         fake_rtc.KeyProviderOptions = _FakeKeyProviderOptions  # type: ignore[attr-defined]
         fake_rtc.E2EEOptions = _FakeE2EEOptions  # type: ignore[attr-defined]
+        fake_rtc.KeyDerivationFunction = SimpleNamespace(PBKDF2=object(), HKDF=hkdf)  # type: ignore[attr-defined]
         fake_livekit.rtc = fake_rtc  # type: ignore[attr-defined]
 
         prev_livekit = sys.modules.get("livekit")
@@ -352,12 +347,24 @@ class ConsentAndE2EETests(unittest.IsolatedAsyncioTestCase):
             self.assertIsInstance(opts, _FakeE2EEOptions)
             self.assertEqual(
                 captured_kp_opts,
-                {"shared_key": None, "ratchet_window_size": 0, "key_ring_size": 16, "failure_tolerance": -1},
+                {
+                    "shared_key": None,
+                    "ratchet_window_size": 0,
+                    "key_ring_size": 16,
+                    "failure_tolerance": -1,
+                    "key_derivation_function": hkdf,
+                },
             )
             create_livekit_e2ee_options(shared_key=b"k" * 16, ratchet_window_size=4, key_ring_size=8, failure_tolerance=2)
             self.assertEqual(
                 captured_kp_opts,
-                {"shared_key": b"k" * 16, "ratchet_window_size": 4, "key_ring_size": 8, "failure_tolerance": 2},
+                {
+                    "shared_key": b"k" * 16,
+                    "ratchet_window_size": 4,
+                    "key_ring_size": 8,
+                    "failure_tolerance": 2,
+                    "key_derivation_function": hkdf,
+                },
             )
         finally:
             if prev_livekit is None:
@@ -379,157 +386,7 @@ class ConsentAndE2EETests(unittest.IsolatedAsyncioTestCase):
         dt_tz = _parse_iso8601_utc("2026-12-08T20:00:00.25+08:00")
         self.assertEqual(dt_tz, datetime(2026, 12, 8, 12, 0, 0, 250_000, tzinfo=timezone.utc))
         self.assertIsNone(_parse_iso8601_utc("2026-12-08T12:00:00"))  # timezone required
-
-    async def test_e2ee_key_poller_future_epoch_staging_and_transient_error_retention(self) -> None:
-        base_now = datetime(2026, 12, 8, 12, 0, 0, tzinfo=timezone.utc)
-        recv_key_b64 = base64.b64encode(bytes([0x11]) * 32).decode("ascii")
-        send_key_0_b64 = base64.b64encode(bytes([0x22]) * 32).decode("ascii")
-        send_key_1_b64 = base64.b64encode(bytes([0x33]) * 32).decode("ascii")
-
-        def _iso(dt: datetime) -> str:
-            return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-
-        resource = RTCMediaKeysResource(
-            connection_id="conn_00000000000000000000000000",
-            connection_generation=2,
-            media_encryption="e2ee",
-            root_version="v1",
-            issued_at=_iso(base_now),
-            expires_at=_iso(base_now + timedelta(minutes=10)),
-            receivers=(
-                RTCMediaKeyReceiver(
-                    publication_id="pub_00000000000000000000000000",
-                    publisher_identity="agent_01",
-                    keys=(
-                        RTCMediaKeyEntry(
-                            epoch=0,
-                            key_index=0,
-                            starts_at=_iso(base_now - timedelta(seconds=10)),
-                            ends_at=_iso(base_now + timedelta(minutes=5)),
-                            key=recv_key_b64,
-                        ),
-                    ),
-                ),
-            ),
-            sender=RTCMediaKeySender(
-                publisher_identity="local_01",
-                keys=(
-                    RTCMediaKeyEntry(
-                        epoch=0,
-                        key_index=0,
-                        starts_at=_iso(base_now - timedelta(seconds=5)),
-                        ends_at=_iso(base_now + timedelta(seconds=60)),
-                        key=send_key_0_b64,
-                    ),
-                    RTCMediaKeyEntry(
-                        epoch=1,
-                        key_index=1,
-                        starts_at=_iso(base_now + timedelta(seconds=10)),
-                        ends_at=_iso(base_now + timedelta(seconds=120)),
-                        key=send_key_1_b64,
-                    ),
-                ),
-            ),
-        )
-
-        poll_attempt = 0
-        errors: list[OneSayE2EEKeyPollErrorEvent] = []
-        rotation_release = asyncio.Event()
-
-        async def _fetch() -> RTCMediaKeysResource:
-            nonlocal poll_attempt
-            poll_attempt += 1
-            if poll_attempt == 1:
-                return resource
-            raise OneSayError(
-                code=OneSayErrorCode.RATE_LIMITED,
-                message="Rate limited",
-                status=429,
-                retry_after_ms=2000,
-                retryable=True,
-            )
-
-        async def _controlled_sleep(_sec: float) -> None:
-            await rotation_release.wait()
-
-        sink = _RecordingKeySink()
-        poller = OneSayE2EEKeyPoller(
-            connection_id="conn_00000000000000000000000000",
-            connection_generation=2,
-            fetch_keys=_fetch,
-            sink=sink,
-            on_error=errors.append,
-            sleep_fn=_controlled_sleep,
-            now_fn=lambda: base_now,
-            hkdf_info=b"onesay.e2ee.v1",
-        )
-
-        # First refresh installs receiver key BEFORE sender keys, stages epoch 1 without premature activation.
-        self.assertTrue(await poller.refresh_once())
-        self.assertEqual([item[0] for item in sink.installed], ["agent_01", "local_01", "local_01"])
-        self.assertEqual(poller.installed_key_count, 3)
-        self.assertEqual(poller.active_sender_epoch, 0)
-        self.assertEqual(poller.active_sender_key_index, 0)
-        self.assertEqual(sink.activated, [("local_01", 0)])
-        # Verify HKDF derivation transformed the raw 32-byte key material cleanly.
-        self.assertEqual(len(sink.installed[0][2]), 32)
-        self.assertNotEqual(sink.installed[0][2], bytes([0x11]) * 32)
-
-        # Transient HTTP 429 error retains all 3 installed keys and emits non-fatal event.
-        self.assertFalse(await poller.refresh_once())
-        self.assertEqual(poller.consecutive_failure_count, 1)
-        self.assertEqual(poller.installed_key_count, 3)
-        self.assertEqual(len(errors), 1)
-        self.assertTrue(errors[0].retained_existing_keys)
-        self.assertEqual(errors[0].error.code, OneSayErrorCode.RATE_LIMITED)
-
-        # Release scheduled future epoch 1 activation.
-        rotation_release.set()
-        await asyncio.sleep(0)
-        await asyncio.sleep(0)
-        self.assertEqual(poller.active_sender_epoch, 1)
-        self.assertEqual(poller.active_sender_key_index, 1)
-        self.assertEqual(sink.activated, [("local_01", 0), ("local_01", 1)])
-
-        poller.stop()
-        self.assertTrue(poller.is_stopped)
-        self.assertEqual(poller.installed_key_count, 0)
-
-        # Reject invalid key_index != epoch % 16.
-        bad_resource = RTCMediaKeysResource(
-            connection_id="conn_00000000000000000000000000",
-            connection_generation=2,
-            media_encryption="e2ee",
-            root_version="v1",
-            issued_at=_iso(base_now),
-            expires_at=_iso(base_now + timedelta(minutes=10)),
-            receivers=(
-                RTCMediaKeyReceiver(
-                    publication_id="pub_00000000000000000000000000",
-                    publisher_identity="agent_01",
-                    keys=(
-                        RTCMediaKeyEntry(
-                            epoch=3,
-                            key_index=2,  # mismatch: expected 3 % 16 == 3
-                            starts_at=_iso(base_now),
-                            ends_at=_iso(base_now + timedelta(minutes=1)),
-                            key=recv_key_b64,
-                        ),
-                    ),
-                ),
-            ),
-            sender=None,
-        )
-        bad_errors: list[OneSayE2EEKeyPollErrorEvent] = []
-        bad_poller = OneSayE2EEKeyPoller(
-            connection_id="conn_00000000000000000000000000",
-            connection_generation=2,
-            fetch_keys=lambda: asyncio.sleep(0, result=bad_resource),
-            sink=_RecordingKeySink(),
-            on_error=bad_errors.append,
-        )
-        self.assertFalse(await bad_poller.refresh_once())
-        self.assertEqual(bad_errors[0].error.error_type, "sdk.rtc_encryption")
+        self.assertIsNone(_parse_iso8601_utc("2026-12-08T12:00:00Z\n"))  # trailing characters rejected
 
 
 if __name__ == "__main__":

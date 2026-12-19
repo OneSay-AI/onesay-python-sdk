@@ -2,6 +2,20 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.2.1 (preview)
+
+### Changed
+
+- **E2EE media keys without polling.** `OneSayMediaKeyController` replaces `OneSayE2EEKeyPoller`. Keys are fetched once when the call joins (`await refresh()`), then refreshed only on a server rotation notice (reliable LiveKit data on topic `onesay.e2ee.rotate` with no sender participant), a Room reconnect, or bounded self-healing after an encryption failure or a track from an unknown publisher. `attach_media_key_controller(room, controller)` feeds these from the upstream `livekit.rtc.Room` events, and `is_media_key_rotation_packet` is the server-origin filter. Attach it right after the Room connects and before the first `refresh()`: notices and tracks that arrive during that read are kept, and events before it start no read of their own. The 15-second poll loop, `start()` and `stop()`, `DEFAULT_E2EE_POLL_INTERVAL_SECONDS`, `OneSayE2EEKeyPollErrorEvent`, time-scheduled sender activation and the HKDF re-derivation option are removed: keys are installed as issued, and LiveKit derives its frame keys itself.
+- **The `[rtc]` extra needs `livekit>=1.1.6`**, the first upstream release whose `KeyProviderOptions` can select the key-derivation function. `create_livekit_e2ee_options()` refuses an older `livekit` with `sdk.rtc_encryption`.
+- **Media-only encryption.** The samples pass the E2EE options as `livekit.rtc.RoomOptions(e2ee=...)`, which encrypts audio and video only, like the JavaScript SDK. Upstream's `encryption` option also encrypts data packets, which not every OneSay participant can read; upstream marks `e2ee` deprecated, so `Room.connect` emits a `DeprecationWarning`.
+
+### Fixed
+
+- **E2EE frame keys match the other OneSay SDKs.** `create_livekit_e2ee_options()` selects HKDF (`KeyProviderOptions(key_derivation_function=KeyDerivationFunction.HKDF)`) with upstream's default ratchet salt, so each media key yields the same frame key as in the JavaScript, Swift, Go and C++ SDKs. Earlier builds left LiveKit's native default, PBKDF2, so in a mixed E2EE call this SDK and the others could not decrypt each other's media. A 0.2.1 client and a 0.2.0 client of this SDK cannot decrypt each other either: update every Python participant of an E2EE call together.
+- **A failed sender activation is retried.** The sender's keys count as installed only after its key index is activated, so the next refresh after a failed activation installs and activates them again instead of skipping them.
+- **Generation media keys are installed.** For contract protocol 7 and later, `getRTCMediaKeys` returns one `current_key` per publisher (`key_model: "generation"`) and no `keys` list. The SDK installed nothing from such a response and still reported success. It now installs each receiver's and the sender's `current_key` at ring slot `key_generation % 16`, activates the sender's slot, and raises `sdk.rtc_encryption` without installing anything when an entry has no `current_key` or does not validate. The epoch keys of contract protocols 5 and 6 are still accepted.
+
 ## 0.2.0 (preview)
 
 ### Changed

@@ -1,4 +1,4 @@
-# Generated from OneSay canonical specs (SHA-256: 57138b3a1336bbc4923ae70efc426ac44cb43eb7efde3582257954776ff03efa). DO NOT EDIT.
+# Generated from OneSay canonical specs (SHA-256: 9c61a10f7e416f55ba531180885985e4fa12a9cb907fe8fcde82a05b6931a778). DO NOT EDIT.
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -1411,9 +1411,10 @@ class DevicePairingStartRequest:
     hardware_id: str
     board_family: str
     model: str
-    gateway_host: str
+    gateway_host: str | None = None
     firmware_version: str | None = None
     hardware_variant: str | None = None
+    application_type: str | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> DevicePairingStartRequest:
@@ -1422,9 +1423,10 @@ class DevicePairingStartRequest:
             hardware_id=_decode_str(_require_field(payload, "hardware_id", "DevicePairingStartRequest"), "hardware_id"),
             board_family=_decode_str(_require_field(payload, "board_family", "DevicePairingStartRequest"), "board_family"),
             model=_decode_str(_require_field(payload, "model", "DevicePairingStartRequest"), "model"),
-            gateway_host=_decode_str(_require_field(payload, "gateway_host", "DevicePairingStartRequest"), "gateway_host"),
+            gateway_host=None if (gateway_host_raw := payload.get("gateway_host")) is None else _decode_str(gateway_host_raw, "gateway_host"),
             firmware_version=None if (firmware_version_raw := payload.get("firmware_version")) is None else _decode_str(firmware_version_raw, "firmware_version"),
             hardware_variant=None if (hardware_variant_raw := payload.get("hardware_variant")) is None else _decode_str(hardware_variant_raw, "hardware_variant"),
+            application_type=None if (application_type_raw := payload.get("application_type")) is None else _decode_str(application_type_raw, "application_type"),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -1432,11 +1434,14 @@ class DevicePairingStartRequest:
         out["hardware_id"] = self.hardware_id
         out["board_family"] = self.board_family
         out["model"] = self.model
-        out["gateway_host"] = self.gateway_host
+        if self.gateway_host is not None:
+            out["gateway_host"] = self.gateway_host
         if self.firmware_version is not None:
             out["firmware_version"] = self.firmware_version
         if self.hardware_variant is not None:
             out["hardware_variant"] = self.hardware_variant
+        if self.application_type is not None:
+            out["application_type"] = self.application_type
         return out
 
 
@@ -1638,6 +1643,7 @@ class DevicePairingLookupResource:
     ownership_state: str
     expires_at: str
     workspaces: tuple[DevicePairingWorkspaceSummary, ...]
+    application_type: str | None = None
     firmware_version: str | None = None
     hardware_variant: str | None = None
     existing_device_id: str | None = None
@@ -1656,6 +1662,7 @@ class DevicePairingLookupResource:
             ownership_state=_decode_str(_require_field(payload, "ownership_state", "DevicePairingLookupResource"), "ownership_state"),
             expires_at=_decode_str(_require_field(payload, "expires_at", "DevicePairingLookupResource"), "expires_at"),
             workspaces=tuple(_decode_model(item, DevicePairingWorkspaceSummary) for item in _decode_sequence(_require_field(payload, "workspaces", "DevicePairingLookupResource"), "workspaces")),
+            application_type=None if (application_type_raw := payload.get("application_type")) is None else _decode_str(application_type_raw, "application_type"),
             firmware_version=None if (firmware_version_raw := payload.get("firmware_version")) is None else _decode_str(firmware_version_raw, "firmware_version"),
             hardware_variant=None if (hardware_variant_raw := payload.get("hardware_variant")) is None else _decode_str(hardware_variant_raw, "hardware_variant"),
             existing_device_id=None if (existing_device_id_raw := payload.get("existing_device_id")) is None else _decode_str(existing_device_id_raw, "existing_device_id"),
@@ -1667,6 +1674,8 @@ class DevicePairingLookupResource:
         out: dict[str, Any] = {}
         out["session_id"] = self.session_id
         out["status"] = self.status
+        if self.application_type is not None:
+            out["application_type"] = self.application_type
         out["board_family"] = self.board_family
         out["hardware_short_id"] = self.hardware_short_id
         out["model"] = self.model
