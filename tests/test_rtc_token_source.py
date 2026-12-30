@@ -8,9 +8,12 @@ sys.dont_write_bytecode = True
 
 import asyncio
 import base64
+import gc
 import json
+import logging
 from pathlib import Path
 import unittest
+import weakref
 
 SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
@@ -35,6 +38,7 @@ from onesay.rtc import (  # noqa: E402
     connect_livekit_room,
     fetch_call_end_reason,
 )
+from onesay.rtc import room as room_module  # noqa: E402
 
 
 def _make_jwt(payload: dict) -> str:
@@ -63,6 +67,50 @@ class _FakeUpstreamRoom:
         self.connect_calls.append((url, token, options))
         if self._fail_with is not None:
             raise self._fail_with
+
+
+class _SlowUpstreamRoom(_FakeUpstreamRoom):
+    """A Room whose join waits for the test, as a join on a slow network; disconnect() does nothing before the join, as upstream's."""
+
+    def __init__(self, *, fail_with: Exception | None = None) -> None:
+        super().__init__(fail_with=fail_with)
+        self.joining, self.release, self.left = asyncio.Event(), asyncio.Event(), asyncio.Event()
+        self.events: list[str] = []
+
+    async def connect(self, url: str, token: str, *, options=None) -> None:
+        self.joining.set()
+        try:
+            await self.release.wait()
+            await super().connect(url, token, options=options)
+        except asyncio.CancelledError:
+            self.events.append("join cancelled")
+            raise
+        self.events.append("joined")
+
+    async def disconnect(self) -> None:
+        await asyncio.sleep(0)
+        self.events.append("left" if "joined" in self.events else "left before the join")
+        self.left.set()
+
+
+async def _all_left() -> None:
+    """Wait until no Room is left to be left: the SDK keeps nothing of a cancelled join after that."""
+
+    async def empty() -> None:
+        while room_module._LEAVING:
+            await asyncio.sleep(0)
+
+    await asyncio.wait_for(empty(), 5)
+
+
+def _guest_source() -> OneSayTokenSource:
+    body = _guest_join_payload(rejoin_secret="Q" * 43, access_token=_make_jwt({"sub": "part_00000000000000000000000000"}))
+    return OneSayTokenSource.guest(
+        join_secret="J" * 43,
+        display_name="Visitor",
+        environment=OneSayEnvironment.PRODUCTION,
+        transport=_AsyncMockTransport(lambda _req: asyncio.sleep(0, result=OneSayHTTPResponse(status_code=200, body=body))),
+    )
 
 
 def _guest_join_payload(
@@ -554,6 +602,126 @@ class TokenSourceAndRoomTests(unittest.IsolatedAsyncioTestCase):
         failing_room = _FakeUpstreamRoom(fail_with=_UpstreamConnectError("ice failed"))
         with self.assertRaises(_UpstreamConnectError):
             await connect_livekit_room(failing_room, source)
+
+    async def test_connect_livekit_room_cancelled_during_the_join_leaves_the_room_once_joined(self) -> None:
+        # livekit below 1.4.0 ends the process when its connect() is cancelled (livekit/python-sdks issue 784).
+        for name in ("cancel", "wait_for"):
+            with self.subTest(name):
+                room = _SlowUpstreamRoom()
+                if name == "cancel":
+                    call = asyncio.ensure_future(connect_livekit_room(room, _guest_source()))
+                    await room.joining.wait()
+                    call.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await asyncio.wait_for(call, 5)
+                else:
+                    call = asyncio.ensure_future(asyncio.wait_for(connect_livekit_room(room, _guest_source()), 3600))
+                    await room.joining.wait()
+                    # The hour passes on the loop's own clock, so no real time decides when the join is given up.
+                    loop = asyncio.get_running_loop()
+                    clock = loop.time
+                    loop.time = lambda: clock() + 3601
+                    self.addCleanup(setattr, loop, "time", clock)
+                    with self.assertRaises(asyncio.TimeoutError):
+                        await call
+                self.assertEqual(room.events, [], "the caller is let go while the join still runs, and the join is not cancelled")
+                gc.collect()
+                room.release.set()
+                await asyncio.wait_for(room.left.wait(), 5)
+                self.assertEqual(room.events, ["joined", "left"])
+                await _all_left()
+
+    async def test_connect_livekit_room_passes_the_options_on(self) -> None:
+        # End-to-end encryption is set in these options: losing them would join without it.
+        room, options = _FakeUpstreamRoom(), object()
+        await connect_livekit_room(room, _guest_source(), options=options)
+        self.assertIs(room.connect_calls[0][2], options)
+
+    async def test_connect_livekit_room_that_fails_lets_go_of_the_room_at_once(self) -> None:
+        gc.collect()
+        gc.disable()
+        self.addCleanup(gc.enable)
+        room = _FakeUpstreamRoom(fail_with=RuntimeError("ice failed"))
+        held = weakref.ref(room)
+        failed = False
+        try:  # not assertRaises, which clears the frames that hold the Room
+            await connect_livekit_room(room, _guest_source())
+        except RuntimeError:
+            failed = True
+        self.assertTrue(failed)
+        room._fail_with = None
+        del room
+        await asyncio.sleep(0)
+        self.assertIsNone(held(), "the Room does not wait for the garbage collector")
+
+    async def test_connect_livekit_room_logs_a_leave_that_fails_without_its_message(self) -> None:
+        reported: list[dict] = []
+        asyncio.get_running_loop().set_exception_handler(lambda _loop, context: reported.append(context))
+
+        class _Room(_SlowUpstreamRoom):
+            async def disconnect(self) -> None:
+                await super().disconnect()
+                raise ConnectionError(f"lost {self.connect_calls[0][1]}")
+
+        room = _Room()
+        call = asyncio.ensure_future(connect_livekit_room(room, _guest_source()))
+        await room.joining.wait()
+        call.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await call
+        with self.assertLogs("onesay.rtc.room", logging.WARNING) as logs:
+            room.release.set()
+            await _all_left()
+        del call
+        gc.collect()
+        self.assertEqual(logs.output, ["WARNING:onesay.rtc.room:Leaving the Room after a cancelled join failed: ConnectionError"])
+        self.assertIsNone(logs.records[0].exc_info)
+        self.assertEqual(reported, [])
+
+    async def test_connect_livekit_room_keeps_a_cancelled_join_that_nothing_else_refers_to(self) -> None:
+        # asyncio keeps only a weak reference to a task: a join that is collected never ends, and its Room is never left.
+        waits: list[weakref.ref] = []
+        joining = asyncio.Event()
+
+        class _Room(_FakeUpstreamRoom):
+            async def connect(self, url: str, token: str, *, options=None) -> None:
+                answer = asyncio.get_running_loop().create_future()
+                waits.append(weakref.ref(answer))
+                joining.set()
+                await answer
+
+            async def disconnect(self) -> None:
+                pass
+
+        call = asyncio.ensure_future(connect_livekit_room(_Room(), _guest_source()))
+        await joining.wait()
+        call.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await call
+        del call
+        gc.collect()
+        answer = waits[0]()
+        self.assertIsNotNone(answer, "the join is still held")
+        assert answer is not None
+        answer.set_result(None)
+        await _all_left()
+
+    async def test_connect_livekit_room_cancelled_before_a_join_that_fails_reports_nothing(self) -> None:
+        reported: list[dict] = []
+        asyncio.get_running_loop().set_exception_handler(lambda _loop, context: reported.append(context))
+        room = _SlowUpstreamRoom(fail_with=RuntimeError("ice failed"))
+        call = asyncio.ensure_future(connect_livekit_room(room, _guest_source()))
+        await room.joining.wait()
+        call.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await call
+        room.release.set()
+        await _all_left()
+        del call
+        gc.collect()
+        self.assertEqual(len(room.connect_calls), 1, "the join ran to its end")
+        self.assertEqual(room.events, [], "a Room that was not joined is not left")
+        self.assertEqual(reported, [])
 
 
 if __name__ == "__main__":

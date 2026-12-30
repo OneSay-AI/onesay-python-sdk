@@ -409,7 +409,7 @@ def create_livekit_e2ee_options(
         from livekit import rtc as livekit_rtc  # type: ignore[import-not-found]
     except ImportError as exc:
         raise OneSayError.invalid_input(
-            "Optional livekit dependency is not installed. Install with: pip install onesay-sdk[rtc]"
+            "LiveKit's Python SDK is not installed. Install it with: pip install 'livekit>=1.1.6'"
         ) from exc
     if not hasattr(getattr(livekit_rtc, "KeyDerivationFunction", None), "HKDF"):
         # Without HKDF the frame keys cannot match the other OneSay SDKs: refuse instead of joining undecryptable.

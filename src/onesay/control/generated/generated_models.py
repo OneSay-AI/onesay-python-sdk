@@ -1,4 +1,4 @@
-# Generated from OneSay canonical specs (SHA-256: 9c61a10f7e416f55ba531180885985e4fa12a9cb907fe8fcde82a05b6931a778). DO NOT EDIT.
+# Generated from OneSay canonical specs (SHA-256: 420a29b11204e51c46186cd6f814146ba35c8abce5808ab228c44376cb5c8ca9). DO NOT EDIT.
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -1129,6 +1129,8 @@ class DeviceSummary:
     updated_at: str
     last_seen_at: str | None = None
     revoked_at: str | None = None
+    call_setup: JsonObject | None = None
+    last_firmware_update: JsonObject | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> DeviceSummary:
@@ -1148,6 +1150,8 @@ class DeviceSummary:
             updated_at=_decode_str(_require_field(payload, "updated_at", "DeviceSummary"), "updated_at"),
             last_seen_at=None if (last_seen_at_raw := payload.get("last_seen_at")) is None else _decode_str(last_seen_at_raw, "last_seen_at"),
             revoked_at=None if (revoked_at_raw := payload.get("revoked_at")) is None else _decode_str(revoked_at_raw, "revoked_at"),
+            call_setup=None if (call_setup_raw := payload.get("call_setup")) is None else _decode_json_object(call_setup_raw, "call_setup"),
+            last_firmware_update=None if (last_firmware_update_raw := payload.get("last_firmware_update")) is None else _decode_json_object(last_firmware_update_raw, "last_firmware_update"),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -1168,6 +1172,10 @@ class DeviceSummary:
             out["last_seen_at"] = self.last_seen_at
         if self.revoked_at is not None:
             out["revoked_at"] = self.revoked_at
+        if self.call_setup is not None:
+            out["call_setup"] = {str(k): _copy_json_value(v) for k, v in self.call_setup.items()}
+        if self.last_firmware_update is not None:
+            out["last_firmware_update"] = {str(k): _copy_json_value(v) for k, v in self.last_firmware_update.items()}
         return out
 
 

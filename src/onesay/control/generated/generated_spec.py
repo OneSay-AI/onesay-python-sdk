@@ -1,4 +1,4 @@
-# Generated from OneSay canonical specs (SHA-256: 9c61a10f7e416f55ba531180885985e4fa12a9cb907fe8fcde82a05b6931a778). DO NOT EDIT.
+# Generated from OneSay canonical specs (SHA-256: 420a29b11204e51c46186cd6f814146ba35c8abce5808ab228c44376cb5c8ca9). DO NOT EDIT.
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -7,11 +7,11 @@ from types import MappingProxyType
 from typing import ClassVar, Final, Mapping
 from urllib.parse import urlsplit, urlunsplit
 
-ONESAY_SPEC_SHA256: Final[str] = "9c61a10f7e416f55ba531180885985e4fa12a9cb907fe8fcde82a05b6931a778"
+ONESAY_SPEC_SHA256: Final[str] = "420a29b11204e51c46186cd6f814146ba35c8abce5808ab228c44376cb5c8ca9"
 DEFAULT_PRODUCTION_BASE_URL: Final[str] = "https://api.onesay.com"
-CURRENT_CONTRACT_PROTOCOL: Final[int] = 8
+CURRENT_CONTRACT_PROTOCOL: Final[int] = 11
 SDK_CONTRACT_PROTOCOL: Final[int] = 5
-SERVED_CONTRACT_PROTOCOLS: Final[tuple[int, ...]] = (5, 6, 7, 8)
+SERVED_CONTRACT_PROTOCOLS: Final[tuple[int, ...]] = (5, 6, 7, 8, 9, 10, 11)
 OPERATION_COUNT: Final[int] = 193
 ERROR_CODE_COUNT: Final[int] = 112
 REGISTRY_DIGEST_HEADER: Final[str] = "OneSay-Registry-Digest"
@@ -103,8 +103,11 @@ class OneSayContractProtocol(Enum):
     V6 = (6, "a4c96fea09f5a2f0b9dd7587208f2d85a7c51db65a6b53a283a3960d8460c24b", True)
     V7 = (7, "24a36dbdc049996010ac0bfe5a209967d9f23dc7f7915a7f979363eb9f1fedd5", True)
     V8 = (8, "4f49b0e27f0fd7c3e158ea8b64a6b3225de862aed4745483342ffbc789b60227", True)
+    V9 = (9, "7aafc612011dbf95ff651fcc81d7dd503045184d02ed2342c75f7d4fc177285b", True)
+    V10 = (10, "b3f1e7772a569b71650ce0c1c1486f4eb34395c8e16430a05ead76a56cd62432", True)
+    V11 = (11, "2470b44be9e7ffc33ea3adbd3036dcd50dd0f72d298d21e03ca1d6832b6b4e2c", True)
 
-    CURRENT = V8
+    CURRENT = V11
     SDK_DEFAULT = V5
 
     def __init__(self, version: int, digest: str, served: bool) -> None:
@@ -1608,7 +1611,7 @@ OPERATIONS: Final[Mapping[OneSayOperationId, OperationSpec]] = MappingProxyType(
             auth=OneSayAuthMode.BEARER,
             idempotency=OneSayIdempotencyMode.NONE,
             minimum_protocol=1,
-            admits_registry_digest=False,
+            admits_registry_digest=True,
             is_device_principal=False,
             has_request_body=False,
             path_params=("device_id",),
@@ -1762,7 +1765,7 @@ OPERATIONS: Final[Mapping[OneSayOperationId, OperationSpec]] = MappingProxyType(
             auth=OneSayAuthMode.BEARER,
             idempotency=OneSayIdempotencyMode.NONE,
             minimum_protocol=3,
-            admits_registry_digest=True,
+            admits_registry_digest=False,
             is_device_principal=True,
             has_request_body=False,
             path_params=("device_id",),
@@ -2210,7 +2213,7 @@ OPERATIONS: Final[Mapping[OneSayOperationId, OperationSpec]] = MappingProxyType(
             auth=OneSayAuthMode.BEARER,
             idempotency=OneSayIdempotencyMode.NONE,
             minimum_protocol=1,
-            admits_registry_digest=False,
+            admits_registry_digest=True,
             is_device_principal=False,
             has_request_body=False,
             path_params=(),

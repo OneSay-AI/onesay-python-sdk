@@ -16,10 +16,10 @@ Connect a Python 3.10+ application or backend worker to a OneSay AI Agent call u
 
 ```bash
 # Core Control API, webhooks, hardware pairing, and TokenSource (zero external dependencies):
-pip install "onesay-sdk @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.1"
+pip install "onesay-sdk @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.2"
 
 # With upstream LiveKit Python SDK for live WebRTC Room connections:
-pip install "onesay-sdk[rtc] @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.1"
+pip install "onesay-sdk[rtc] @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.2"
 ```
 
 ## 2. Join a guest AI Agent call with stock `livekit.rtc.Room`
@@ -29,7 +29,7 @@ Create a stock `livekit.rtc.Room()` directly and connect it with `connect_liveki
 ```python
 import asyncio
 from livekit import rtc as livekit_rtc
-from onesay.control import OneSayEnvironment
+from onesay.control import OneSayEnvironment, OneSayError
 from onesay.rtc import (
     OneSayConsentStateMachine,
     OneSayTokenSource,
@@ -39,7 +39,7 @@ from onesay.rtc import (
     withdraw_visitor_consent,
 )
 
-async def run_call(join_secret: str) -> None:
+async def run_call(join_secret: str, ui) -> None:  # ui: your own screen or terminal
     token_source = OneSayTokenSource.guest(
         join_secret=join_secret,
         display_name="Visitor",
@@ -48,19 +48,35 @@ async def run_call(join_secret: str) -> None:
     room = livekit_rtc.Room()
     consent = OneSayConsentStateMachine()
     observer = attach_consent_observer(room, state_machine=consent, token_source=token_source)
+    # The visitor's own press sends one request; a failure is shown and never repeated by code.
+    async def on_allow_pressed() -> None:
+        try:
+            await grant_visitor_consent(token_source, notice_version="v1", state_machine=consent)
+        except OneSayError:
+            ui.show_message("We couldn't confirm your choice. Please press again.")
+
+    async def on_withdraw_pressed() -> None:
+        try:
+            await withdraw_visitor_consent(token_source, state_machine=consent)
+        except OneSayError:
+            ui.show_message("We couldn't confirm the withdrawal. Please press again.")
+
     try:
         await connect_livekit_room(room, token_source, consent_state_machine=consent)
-
-        # Grant or withdraw visitor content consent via in-memory seat secrets:
-        await grant_visitor_consent(token_source, notice_version="v1", state_machine=consent)
-        await withdraw_visitor_consent(token_source, state_machine=consent)
+        ui.allow_button.on_press(on_allow_pressed)
+        ui.withdraw_button.on_press(on_withdraw_pressed)
+        await ui.wait_for_hang_up()
     finally:
         observer.detach()
         await room.disconnect()
         token_source.clear_secrets()
 ```
 
+**Only the visitor's own press gives or withdraws Consent.** Call the grant and withdraw methods only in the handler of that press: never at the join, on a reconnect, on a timer or in the background. One press sends one request. When it fails or no answer arrives, say that it is not confirmed and let the visitor press again; code never repeats it, even when the error is marked retryable. Until then, show Consent as unconfirmed, not as declined: the request may already have taken effect. Show Consent as withdrawn only after the request has succeeded.
+
 `OneSayTokenSource` requests pre-join credentials from `POST /v1/agent-calls/join`, caches `rejoin_secret` solely in memory for reconnects, and `connect_livekit_room` passes `(server_url, participant_token)` directly to `room.connect(...)` before clearing the token reference. All upstream audio tracks, video tracks, data tracks, streams, and RPC APIs on `room` remain directly accessible.
+
+You can cancel `connect_livekit_room()` or put it under `asyncio.wait_for`. Your code goes on at once; a join that has begun finishes in the background, and that Room is then left. **Use a new `Room` for the next attempt:** the leave of the first attempt would end a second join on the same `Room`.
 
 ## 3. Authenticated Room admission (with HTTP 202 polling)
 
@@ -169,6 +185,9 @@ await connect_livekit_room(
     options=livekit_rtc.RoomOptions(e2ee=create_livekit_e2ee_options()),  # media only
 )
 admission = token_source.last_admission
+if admission is None or admission.connection_id is None or admission.room_id is None or admission.connection_generation is None:
+    await room.disconnect()  # no media keys without these IDs: leave the call
+    raise RuntimeError("the admission names no RTC connection")
 keys = OneSayMediaKeyController.from_control(
     control=control,
     connection_id=admission.connection_id,

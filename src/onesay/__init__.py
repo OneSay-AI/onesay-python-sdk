@@ -39,7 +39,7 @@ from .rtc import (
     withdraw_visitor_consent,
 )
 
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 
 __all__ = [
     "DEFAULT_PRODUCTION_BASE_URL",

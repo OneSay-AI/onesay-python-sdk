@@ -2,6 +2,20 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.2.2 (preview)
+
+### Changed
+
+- **The Quickstart's Consent example runs only when the visitor presses.** In `examples/voice_agent_quickstart.py` and `docs/QUICKSTART.md`, `g` and Enter grants content Consent and `w` and Enter withdraws it: one press sends one request, and a failure or missing answer is shown as not confirmed and never repeated by code. Without a terminal, no Consent request is sent.
+- **Contract Protocols 9, 10, and 11 are listed as served.** `SERVED_CONTRACT_PROTOCOLS` is `(5, 6, 7, 8, 9, 10, 11)` and `CURRENT_CONTRACT_PROTOCOL` is `11` (the SDK default stays `5`); `listDevices` and `getDevice` now admit the protocol declaration header.
+- **`DeviceSummary` adds optional `call_setup` and `last_firmware_update`.** Callers declaring Contract Protocol 11 can read `call_setup` on `listDevices` and `getDevice`.
+
+### Fixed
+
+- **Cancelling a join is safe.** With `livekit` below 1.4.0, cancelling `connect_livekit_room()` during the join, also through `asyncio.wait_for`, left the visitor in the Room and ended the whole process about 15 seconds later. The call now returns to you at once, the join finishes in the background and the Room is then left. Use a new `Room` for the next attempt.
+- **The install hint for LiveKit's Python SDK works.** When `livekit` is missing, `create_livekit_e2ee_options()` and the quickstart script gave a command that does not work. They now say `pip install 'livekit>=1.1.6'`, the package the `[rtc]` extra installs.
+- **The E2EE sample type-checks.** `last_admission` and its IDs are optional, so the Quickstart now checks them before it builds the media-key controller.
+
 ## 0.2.1 (preview)
 
 ### Changed

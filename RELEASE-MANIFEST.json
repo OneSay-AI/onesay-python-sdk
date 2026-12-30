@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "name": "onesay-python-sdk",
-  "version": "v0.2.1",
+  "version": "v0.2.2",
   "files": [
     {
       "path": ".gitattributes",
@@ -10,13 +10,13 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 6467,
-      "sha256": "363c5d2c889a303a856cb095b45145602a256dec7afe0a2acc95bceec781eabe"
+      "bytes": 8100,
+      "sha256": "022279d5d318bc8ed04fac815305ea2bd03789e2836ed412636d155fdb0e341d"
     },
     {
       "path": "CHANGELOG.zh-CN.md",
-      "bytes": 6104,
-      "sha256": "b8042785c50945c404f08987fb9d97338ea1f7ac1489cbca7bfdf77dd4d4b867"
+      "bytes": 7679,
+      "sha256": "c6734e498ff78405e55f9bb2dac1d25426e8a61790afeba4475f578a21cd8235"
     },
     {
       "path": "CONTRIBUTING.md",
@@ -41,12 +41,12 @@
     {
       "path": "README.md",
       "bytes": 9663,
-      "sha256": "b873c25763a75f7e619c5658238a5879fddc5f58d84ee5f168e8336d4b8e691f"
+      "sha256": "c5a4a0570e5f2fbe9c76d6d6b0171d0c296c2a4d4c08d01d89b0ded7fdd507a4"
     },
     {
       "path": "README.zh-CN.md",
       "bytes": 9400,
-      "sha256": "2ade8c2315ac5599dadf3831c3ca662d45b9a0ed59a69db2a736c01e299d50f3"
+      "sha256": "f478b736ad1e17831ca3063b5801ef0631e3631af552e052aa0e1973aa24e79a"
     },
     {
       "path": "SECURITY.md",
@@ -85,28 +85,28 @@
     },
     {
       "path": "docs/QUICKSTART.md",
-      "bytes": 10179,
-      "sha256": "5c0fc39421161a580ef0865070b54f549f4e4df1ea5ddd1b5b7ce41e19b8446d"
+      "bytes": 11869,
+      "sha256": "e3f34ee5aca2399839afbcd9cddc471edf8df8dff0af63c59b7beea3efbba8e9"
     },
     {
       "path": "docs/QUICKSTART.zh-CN.md",
-      "bytes": 9945,
-      "sha256": "5cf71eba81081be974fa6d7b1b13f2f5a0368bb68c15e9f09c82d26bb3ea4483"
+      "bytes": 11636,
+      "sha256": "568b2d681516ba465f691a09bb0db7035440463815b74439e26fae91cf770654"
     },
     {
       "path": "examples/voice_agent_quickstart.py",
-      "bytes": 5620,
-      "sha256": "709863b6ce777ac6a895a224d73231b849203f73d0ff8466aaa65753df74e2b6"
+      "bytes": 7472,
+      "sha256": "c86cf124efe51e150b20cb9a17e2491956ba2afd0ce1b94a106e4675e5d9abe3"
     },
     {
       "path": "pyproject.toml",
       "bytes": 1455,
-      "sha256": "b7bea9410a97ea5407cd7d4e9f67f06aee85ab5a83b9858f38850b0a33a8c560"
+      "sha256": "559564137fd2ae9b4d5c4feef5c64dc26b8cabb66f9f0d1b6a28f2a6680ddae4"
     },
     {
       "path": "src/onesay/__init__.py",
       "bytes": 1989,
-      "sha256": "2603ea49438ec0e3f9b94918e5b0fbb132eaf7bab8a3c1abc0d934499549e992"
+      "sha256": "89831847f8c6965af519d877b5b55edd65cb749611ddbbf9a937d891bda25c1d"
     },
     {
       "path": "src/onesay/control/__init__.py",
@@ -130,13 +130,13 @@
     },
     {
       "path": "src/onesay/control/generated/generated_models.py",
-      "bytes": 84711,
-      "sha256": "bfb2be0374dec246ff9dff687c9d4269ff8bf04adeaa7e6f29707ac5c4df6b7a"
+      "bytes": 85441,
+      "sha256": "fbecfc96d4f95aff3c8412d9893fc46a441985ddddef42d6f1fc2791e4a7205f"
     },
     {
       "path": "src/onesay/control/generated/generated_spec.py",
-      "bytes": 147431,
-      "sha256": "312cbff0adb331759c86a9c390ebe96dec0d4b8c12e3c0fcf996b57d3c49b58f"
+      "bytes": 147708,
+      "sha256": "49e4b6d3b0a9a0eb97682165ec020f14efa842c4536be61a702fa5e79be45e80"
     },
     {
       "path": "src/onesay/control/idempotency.py",
@@ -175,13 +175,13 @@
     },
     {
       "path": "src/onesay/rtc/e2ee.py",
-      "bytes": 47969,
-      "sha256": "b5a86188b91b8781094cf371701bd7f969de19bd54e816ad785b063c00a86b6b"
+      "bytes": 47966,
+      "sha256": "235f82c3cc6780e88b0bab797647a56e461894b07a5a88ba054a772489431f6f"
     },
     {
       "path": "src/onesay/rtc/room.py",
-      "bytes": 2206,
-      "sha256": "f25ac1aa9521150630e1a293a078fe3a2ae24595dfe5fd374f356c7a6a1b0392"
+      "bytes": 4118,
+      "sha256": "913d9af6fedc14be9b542de0d172f95a85b25f49f71f782561e215bfdaa4e7b5"
     },
     {
       "path": "src/onesay/rtc/token_source.py",
@@ -197,6 +197,11 @@
       "path": "tests/test_control_client.py",
       "bytes": 25333,
       "sha256": "e6ea92cbbb05eb4f02668fc84fd51a9312c5d97117b88dd788a2253281ece87c"
+    },
+    {
+      "path": "tests/test_example_consent_presses.py",
+      "bytes": 3623,
+      "sha256": "036556e0fa1833f998ae20b0200d0a9c125296753d91d62508253feddfd9dc23"
     },
     {
       "path": "tests/test_pairing_and_webhooks.py",
@@ -220,8 +225,8 @@
     },
     {
       "path": "tests/test_rtc_token_source.py",
-      "bytes": 23919,
-      "sha256": "5a9571934804013eda753a53e56884897c193b9ee134d4d1c24584cbe85dc9b5"
+      "bytes": 31438,
+      "sha256": "cb2ebd1fde63177229e1260b11ee11ced677c64e97d4b390ad3778c7e42304bb"
     }
   ]
 }

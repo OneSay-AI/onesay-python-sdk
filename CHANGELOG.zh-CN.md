@@ -2,6 +2,20 @@
 
 [English](CHANGELOG.md) | [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.2.2（预览版）
+
+### 变更
+
+- **快速入门的内容同意示例仅在访客按键时发送**。在`examples/voice_agent_quickstart.py`与`docs/QUICKSTART.zh-CN.md`中，输入`g`并回车授予内容同意，输入`w`并回车撤回：一次按键只发送一次请求，失败或未获答复时仅提示未确认，不会由代码自动重试；无终端时不发送任何同意请求。
+- **接口约定协议9、10和11列为已提供服务**。`SERVED_CONTRACT_PROTOCOLS`现为`(5, 6, 7, 8, 9, 10, 11)`，`CURRENT_CONTRACT_PROTOCOL`为`11`（SDK默认仍为`5`）；`listDevices`与`getDevice`现支持协议声明请求头。
+- **`DeviceSummary`新增可选字段`call_setup`与`last_firmware_update`**。声明接口约定协议11的调用方可在`listDevices`与`getDevice`响应中读取`call_setup`。
+
+### 修复
+
+- **取消加入房间不再影响进程**。`livekit`低于1.4.0时，在加入过程中取消`connect_livekit_room()`（包括`asyncio.wait_for`超时），访客会留在房间里，约15秒后整个进程会退出。现在调用会立即返回，加入在后台完成后随即离开房间。再次尝试时请使用新的`Room`。
+- **缺少LiveKit Python SDK时的安装提示现在可用**。之前`create_livekit_e2ee_options()`与快速入门脚本给出的命令无法使用，现在改为`pip install 'livekit>=1.1.6'`，也就是`[rtc]`扩展所安装的包。
+- **端到端加密示例可通过类型检查**。`last_admission`及其中的ID都可能为空，快速入门现在会先检查，再创建媒体密钥控制器。
+
 ## 0.2.1（预览版）
 
 ### 变更

@@ -16,10 +16,10 @@
 
 ```bash
 # 核心中枢API、Webhook验签、硬件配对与TokenSource（零外部依赖）：
-pip install "onesay-sdk @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.1"
+pip install "onesay-sdk @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.2"
 
 # 含上游LiveKit Python SDK以接入实时WebRTC房间：
-pip install "onesay-sdk[rtc] @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.1"
+pip install "onesay-sdk[rtc] @ git+https://github.com/OneSay-AI/onesay-python-sdk.git@v0.2.2"
 ```
 
 ## 2. 使用标准`livekit.rtc.Room`加入访客AI Agent通话
@@ -29,7 +29,7 @@ pip install "onesay-sdk[rtc] @ git+https://github.com/OneSay-AI/onesay-python-sd
 ```python
 import asyncio
 from livekit import rtc as livekit_rtc
-from onesay.control import OneSayEnvironment
+from onesay.control import OneSayEnvironment, OneSayError
 from onesay.rtc import (
     OneSayConsentStateMachine,
     OneSayTokenSource,
@@ -39,7 +39,7 @@ from onesay.rtc import (
     withdraw_visitor_consent,
 )
 
-async def run_call(join_secret: str) -> None:
+async def run_call(join_secret: str, ui) -> None:  # ui: 你自己的界面或终端
     token_source = OneSayTokenSource.guest(
         join_secret=join_secret,
         display_name="Visitor",
@@ -48,19 +48,35 @@ async def run_call(join_secret: str) -> None:
     room = livekit_rtc.Room()
     consent = OneSayConsentStateMachine()
     observer = attach_consent_observer(room, state_machine=consent, token_source=token_source)
+    # 由访客自己按下，按一次只发一次请求；失败时告诉访客，代码不重发。
+    async def on_allow_pressed() -> None:
+        try:
+            await grant_visitor_consent(token_source, notice_version="v1", state_machine=consent)
+        except OneSayError:
+            ui.show_message("We couldn't confirm your choice. Please press again.")
+
+    async def on_withdraw_pressed() -> None:
+        try:
+            await withdraw_visitor_consent(token_source, state_machine=consent)
+        except OneSayError:
+            ui.show_message("We couldn't confirm the withdrawal. Please press again.")
+
     try:
         await connect_livekit_room(room, token_source, consent_state_machine=consent)
-
-        # 使用当前访客TokenSource内存中的席位凭据授予或撤回内容同意：
-        await grant_visitor_consent(token_source, notice_version="v1", state_machine=consent)
-        await withdraw_visitor_consent(token_source, state_machine=consent)
+        ui.allow_button.on_press(on_allow_pressed)
+        ui.withdraw_button.on_press(on_withdraw_pressed)
+        await ui.wait_for_hang_up()
     finally:
         observer.detach()
         await room.disconnect()
         token_source.clear_secrets()
 ```
 
+**只有访客自己按下，才能给出或撤回用户同意。** 授予和撤回方法只能在访客按下按钮的处理函数里调用，不能在加入、重连、定时器或后台调用。按一次只发一次请求。请求失败或没有收到答复时，告诉访客尚未确认，由访客再按一次；即使错误标记为可重试，也不要用代码自动重发。收到确认之前，状态应显示为“未确认”，不要显示为“未同意”，因为请求可能已经生效。只有撤回请求成功后，才能显示已撤回。
+
 `OneSayTokenSource`会向`POST /v1/agent-calls/join`请求加入凭据，仅在内存中缓存返回的`rejoin_secret`以支持重连；`connect_livekit_room`将`(server_url, participant_token)`直接交给`room.connect(...)`并立即清空内存中的Token引用。`room`上的全部上游音频、视频、数据轨道、流与RPC接口均可直接使用。
+
+可以取消`connect_livekit_room()`，也可以用`asyncio.wait_for`限时。代码会立即继续；已经开始的加入在后台完成，随后离开该房间。**再次尝试时请使用新的`Room`**：如果沿用同一个`Room`，第一次的离开会让第二次加入也断开。
 
 ## 3. 已认证房间准入（内置HTTP 202轮询）
 
@@ -169,6 +185,9 @@ await connect_livekit_room(
     options=livekit_rtc.RoomOptions(e2ee=create_livekit_e2ee_options()),  # 只加密媒体
 )
 admission = token_source.last_admission
+if admission is None or admission.connection_id is None or admission.room_id is None or admission.connection_generation is None:
+    await room.disconnect()  # 缺少这些ID就无法获取媒体密钥，先离开通话
+    raise RuntimeError("the admission names no RTC connection")
 keys = OneSayMediaKeyController.from_control(
     control=control,
     connection_id=admission.connection_id,
